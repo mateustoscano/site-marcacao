@@ -17,12 +17,17 @@ let mesAberto = hoje.slice(0, 7);
 let filtro = ""; // id da meta escolhida na tela Mês; vazio = todas
 let editando = null;
 let recado = "";
+let backup = { texto: "", novo: null, aviso: "" }; // texto colado e, enquanto espera a confirmação, os dados dele
 
 // Todo texto digitado passa por aqui antes de virar HTML (evita ataque XSS:
 // alguém escrever código no nome da meta e o navegador executar).
 const seguro = (texto) => String(texto).replace(/[&<>"']/g, (l) => `&#${l.charCodeAt(0)};`);
 const formatar = (dia, opcoes) => c.paraData(dia).toLocaleDateString("pt-BR", opcoes);
 const maiuscula = (t) => t[0].toUpperCase() + t.slice(1);
+const tamanho = (dadosContados) => {
+  const { metas, dias } = c.resumir(dadosContados);
+  return `${metas} ${metas === 1 ? "meta" : "metas"} e ${dias} ${dias === 1 ? "dia marcado" : "dias marcados"}`;
+};
 const ativas = () => estado.metas.filter((m) => m.periodos.some((p) => !p.ate));
 
 function gravar(mensagem = "") {
@@ -140,11 +145,29 @@ function telaMetas() {
     ${lista.length < c.MAX_METAS ? formularioNova() : `<p class="dica">Limite atingido. Arquive uma para criar outra.</p>`}
     <ul class="lista">${lista.map((m) => `<li class="item"><span>${seguro(m.nome)}</span><button data-acao="editar" data-id="${seguro(m.id)}">Editar</button></li>`).join("")}</ul>
     ${arquivadas.length ? `<h2>Arquivadas</h2><ul class="lista">${arquivadas.map((m) => `<li class="item"><span>${seguro(m.nome)}</span><button data-acao="reativar" data-id="${seguro(m.id)}" ${lista.length >= c.MAX_METAS ? "disabled" : ""}>Reativar</button></li>`).join("")}</ul>` : ""}
-    ${exemplo ? "" : `<h2>Backup</h2>
+    ${exemplo ? "" : `<h2>Backup</h2>${backup.novo ? confirmacaoBackup() : areaBackup()}`}`;
+}
+
+function areaBackup() {
+  return `
     <p>Por enquanto seus dados ficam só neste aparelho. Copie o backup de vez em quando e cole em um lugar seguro, como o app Notas.</p>
     <button data-acao="copiar">Copiar backup</button>
-    <form id="form-backup"><p><label for="texto-backup">Restaurar um backup</label></p><textarea id="texto-backup" required placeholder="Cole aqui o texto copiado"></textarea><button class="perigo">Substituir meus dados pelo backup</button></form>`}`;
+    <form id="form-backup"><p><label for="texto-backup">Restaurar um backup</label></p><textarea id="texto-backup" required placeholder="Cole aqui o texto copiado">${seguro(backup.texto)}</textarea><button id="enviar-backup" class="perigo">Substituir meus dados pelo backup</button></form>
+    ${avisoBackup()}
+    ${dados.copiaAnterior() ? `<p class="dica">Os dados de antes da última troca estão guardados. Desfazer coloca eles de volta e guarda os atuais no lugar.</p><button id="desfazer-backup" data-acao="desfazer-backup">Desfazer a última troca</button>` : ""}`;
 }
+
+function confirmacaoBackup() {
+  const anterior = dados.copiaAnterior();
+  return `
+    <p><b>Você vai substituir ${tamanho(estado)} pelo backup.</b></p>
+    <p>Os dados atuais ficam guardados neste aparelho, para você poder desfazer.</p>
+    ${anterior ? `<p>Só a última cópia fica guardada. A da troca anterior, com ${tamanho(anterior)}, será apagada.</p>` : ""}
+    ${avisoBackup()}
+    <div class="opcoes"><button id="cancelar-backup" data-acao="cancelar-backup">Cancelar</button><button id="confirmar-backup" data-acao="confirmar-backup" class="perigo">Substituir</button></div>`;
+}
+
+const avisoBackup = () => (backup.aviso ? `<p role="status"><b>${seguro(backup.aviso)}</b></p>` : "");
 
 const telas = { hoje: telaDia, mes: telaMes, evolucao: telaEvolucao, metas: telaMetas };
 
@@ -153,6 +176,7 @@ function desenhar() {
   const foco = document.activeElement?.id;
   tela.innerHTML = (recado ? `<p role="status"><b>${seguro(recado)}</b></p>` : "") + telas[nome]();
   recado = "";
+  backup.aviso = "";
   $("#aviso-exemplo").hidden = !exemplo;
   document.querySelectorAll("nav a").forEach((a) => (a.hash === `#${nome}` ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
   if (foco) document.getElementById(foco)?.focus({ preventScroll: true });
@@ -165,6 +189,13 @@ function criarMeta(texto) {
   if (ativas().some((m) => m.nome.toLowerCase() === nome.toLowerCase())) return gravar("Essa meta já existe.");
   estado.metas.push({ id: dados.novoId(), nome, periodos: [{ de: hoje, ate: null }] });
   gravar();
+}
+
+function trocarDados(novo, mensagem) {
+  const deuCerto = dados.trocar(estado, novo);
+  if (deuCerto) estado = novo;
+  backup.aviso = deuCerto ? mensagem : "Não consegui guardar uma cópia dos dados atuais neste aparelho. Nada foi alterado.";
+  return deuCerto;
 }
 
 const acoes = {
@@ -203,6 +234,16 @@ const acoes = {
     try { await navigator.clipboard.writeText(texto); recado = "Backup copiado."; desenhar(); }
     catch { $("#texto-backup").value = texto; $("#texto-backup").select(); }
   },
+  "cancelar-backup"() { backup.novo = null; desenhar(); },
+  "confirmar-backup"() {
+    if (trocarDados(backup.novo, "Backup restaurado.")) backup = { texto: "", novo: null, aviso: backup.aviso };
+    desenhar();
+  },
+  "desfazer-backup"() {
+    const anterior = dados.copiaAnterior();
+    if (anterior) trocarDados(anterior, "Pronto, os dados de antes voltaram.");
+    desenhar();
+  },
 };
 
 document.addEventListener("click", (evento) => {
@@ -221,8 +262,11 @@ document.addEventListener("submit", (evento) => {
     editando.nome = nome; editor.close(); gravar();
   }
   if (evento.target.id === "form-backup") {
-    try { estado = dados.validar(JSON.parse($("#texto-backup").value)); gravar("Backup restaurado."); }
-    catch { recado = "Esse texto não é um backup válido. Nada foi alterado."; desenhar(); }
+    backup.texto = $("#texto-backup").value;
+    try { backup.novo = dados.validar(JSON.parse(backup.texto)); }
+    catch { backup.aviso = "Esse texto não é um backup válido. Nada foi alterado."; }
+    desenhar();
+    $("#cancelar-backup")?.focus();
   }
 });
 $("#arquivar").onclick = () => { atualizarData(); editando.periodos.find((p) => !p.ate).ate = hoje; editor.close(); gravar(); };

@@ -47,3 +47,7 @@ test("backup: aceita o válido e recusa o estragado", () => {
   assert.throws(() => validar({ versao: 1, metas: [{}], marcas: {} }));
   assert.throws(() => validar(null));
 });
+test("resume metas (inclusive arquivadas) e dias com alguma marca", () => {
+  assert.deepEqual(c.resumir(estado), { metas: 2, dias: 3 });
+  assert.deepEqual(c.resumir({ metas: [], marcas: { "2026-12-01": {} } }), { metas: 0, dias: 0 });
+});

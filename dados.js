@@ -4,6 +4,7 @@
 import { paraTexto, somarDias } from "./calculos.js";
 
 const CHAVE = "marcacao-v1";
+const CHAVE_ANTERIOR = `${CHAVE}-antes-de-restaurar`;
 
 export const estadoVazio = () => ({ versao: 1, metas: [], marcas: {} });
 
@@ -45,6 +46,31 @@ export function salvar(estado) {
     return true;
   } catch {
     return false;
+  }
+}
+
+// Salva "novo" no lugar de "atual" e guarda "atual" como cópia. Se algo falhar, nada muda.
+// Desfazer é a mesma troca ao contrário, por isso também não perde nada.
+export function trocar(atual, novo) {
+  let copiaVelha;
+  try {
+    copiaVelha = localStorage.getItem(CHAVE_ANTERIOR);
+    localStorage.setItem(CHAVE_ANTERIOR, JSON.stringify(atual));
+  } catch {
+    return false;
+  }
+  if (salvar(novo)) return true;
+  if (copiaVelha === null) localStorage.removeItem(CHAVE_ANTERIOR);
+  else localStorage.setItem(CHAVE_ANTERIOR, copiaVelha);
+  return false;
+}
+
+// Os dados de antes da última troca, ou null se não houver.
+export function copiaAnterior() {
+  try {
+    return validar(JSON.parse(localStorage.getItem(CHAVE_ANTERIOR)));
+  } catch {
+    return null;
   }
 }
 

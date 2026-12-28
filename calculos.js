@@ -64,6 +64,12 @@ export function contar(estado, inicio, fim, hoje, id = null) {
   return { feitas, total, porcento: total ? Math.round((feitas / total) * 100) : null };
 }
 
+// Tamanho dos dados, para a pessoa saber o que será substituído. Inclui metas arquivadas.
+export function resumir(estado) {
+  const dias = Object.values(estado.marcas).filter((marcas) => Object.keys(marcas).length);
+  return { metas: estado.metas.length, dias: dias.length };
+}
+
 // Dias seguidos cumprindo uma meta, contando de hoje para trás.
 export function sequenciaAtual(estado, id, hoje) {
   let dia = estaMarcada(estado, hoje, id) ? hoje : somarDias(hoje, -1);
