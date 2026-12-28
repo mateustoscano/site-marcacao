@@ -28,19 +28,56 @@ export function validar(valor) {
   return valor;
 }
 
+// Original ilegível que não coube em uma cópia. Enquanto existir, salvar() não grava por cima dele.
+let originalSemCopia = null;
+
+// Devolve o estado e o problema na leitura: null, "guardado" (há cópia do original) ou "sem cópia".
 export function carregar() {
+  let texto = null;
+  originalSemCopia = null;
   try {
-    const texto = localStorage.getItem(CHAVE);
-    return texto ? validar(JSON.parse(texto)) : estadoVazio();
+    texto = localStorage.getItem(CHAVE);
+    return { estado: texto ? validar(JSON.parse(texto)) : estadoVazio(), problema: null };
   } catch (erro) {
     console.error("Não consegui ler os dados salvos", erro);
-    // Guarda uma cópia do que não deu para ler, em vez de sobrescrever.
-    try { localStorage.setItem(`${CHAVE}-com-erro`, localStorage.getItem(CHAVE)); } catch {}
-    return estadoVazio();
+    if (texto === null) return { estado: estadoVazio(), problema: null }; // navegador sem localStorage
+    if (guardarIlegivel(texto)) return { estado: estadoVazio(), problema: "guardado" };
+    originalSemCopia = texto;
+    return { estado: estadoVazio(), problema: "sem cópia" };
+  }
+}
+
+// Cada conteúdo ilegível tem uma chave só dele: -com-erro, -com-erro-2, -com-erro-3...
+const chaveIlegivel = (n) => `${CHAVE}-com-erro${n > 1 ? `-${n}` : ""}`;
+
+function copiasIlegiveis() {
+  const copias = [];
+  for (let copia; (copia = localStorage.getItem(chaveIlegivel(copias.length + 1))) !== null; ) copias.push(copia);
+  return copias;
+}
+
+// Usa sempre uma chave livre, para nunca sobrescrever uma cópia já guardada.
+function guardarIlegivel(texto) {
+  try {
+    const copias = copiasIlegiveis();
+    if (!copias.includes(texto)) localStorage.setItem(chaveIlegivel(copias.length + 1), texto);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// Todos os conteúdos originais que não deu para ler, para a pessoa poder copiar.
+export function ilegiveis() {
+  try {
+    return [...copiasIlegiveis(), ...(originalSemCopia === null ? [] : [originalSemCopia])];
+  } catch {
+    return [];
   }
 }
 
 export function salvar(estado) {
+  if (originalSemCopia !== null) return false;
   try {
     localStorage.setItem(CHAVE, JSON.stringify(estado));
     return true;

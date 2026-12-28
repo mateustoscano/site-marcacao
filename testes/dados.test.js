@@ -1,4 +1,4 @@
-import test, { beforeEach } from "node:test";
+import test, { beforeEach, mock } from "node:test";
 import assert from "node:assert/strict";
 import * as dados from "../dados.js";
 
@@ -15,7 +15,8 @@ Object.defineProperty(globalThis, "localStorage", {
     removeItem: (chave) => guardado.delete(chave),
   },
 });
-beforeEach(() => { guardado = new Map(); recusar = () => false; });
+mock.method(console, "error", () => {}); // carregar avisa no console quando não consegue ler
+beforeEach(() => { guardado = new Map(); recusar = () => false; dados.carregar(); });
 
 const CHAVE = "marcacao-v1";
 const comMeta = (nome) => ({ versao: 1, metas: [{ id: nome, nome, periodos: [{ de: "2026-12-01", ate: null }] }], marcas: {} });
@@ -47,3 +48,39 @@ test("sem espaço para o backup, mantém os dados e a cópia que já existia", (
   assert.deepEqual(dados.copiaAnterior(), comMeta("antiga"));
 });
 test("sem cópia guardada, não há o que desfazer", () => assert.equal(dados.copiaAnterior(), null));
+
+test("dados legíveis abrem sem aviso", () => {
+  dados.salvar(comMeta("atual"));
+  assert.deepEqual(dados.carregar(), { estado: comMeta("atual"), problema: null });
+  assert.deepEqual(dados.ilegiveis(), []);
+});
+test("dados ilegíveis: avisa e guarda o original antes de salvar por cima", () => {
+  guardado.set(CHAVE, "{estragado");
+  assert.deepEqual(dados.carregar(), { estado: dados.estadoVazio(), problema: "guardado" });
+  assert.equal(dados.salvar(comMeta("nova")), true);
+  assert.deepEqual(dados.ilegiveis(), ["{estragado"]);
+});
+test("JSON certo mas fora do formato também é guardado", () => {
+  guardado.set(CHAVE, '{"versao":1}');
+  assert.equal(dados.carregar().problema, "guardado");
+  assert.deepEqual(dados.ilegiveis(), ['{"versao":1}']);
+});
+test("uma falha nova não sobrescreve a cópia da falha anterior", () => {
+  for (const texto of ["primeiro", "segundo", "terceiro"]) { guardado.set(CHAVE, texto); dados.carregar(); }
+  assert.deepEqual(dados.ilegiveis(), ["primeiro", "segundo", "terceiro"]);
+});
+test("abrir de novo com o mesmo conteúdo não repete a cópia", () => {
+  guardado.set(CHAVE, "{estragado");
+  dados.carregar();
+  dados.carregar();
+  assert.deepEqual(dados.ilegiveis(), ["{estragado"]);
+});
+test("sem espaço para guardar o original, não salva nada por cima dele", () => {
+  guardado.set(CHAVE, "{estragado");
+  recusar = (chave) => chave.includes("com-erro");
+  assert.equal(dados.carregar().problema, "sem cópia");
+  assert.equal(dados.salvar(comMeta("nova")), false);
+  assert.equal(dados.trocar(dados.estadoVazio(), comMeta("backup")), false);
+  assert.equal(guardado.get(CHAVE), "{estragado");
+  assert.deepEqual(dados.ilegiveis(), ["{estragado"]);
+});

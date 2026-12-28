@@ -9,7 +9,7 @@ const SUGESTOES = ["Estudar 1 hora", "Treinar", "Dormir antes da meia-noite", "L
 const CERTO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13l6 6L21 4"/></svg>';
 const ERRADO = '<svg class="x" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>';
 
-let estado = dados.carregar();
+let { estado, problema } = dados.carregar(); // problema: os dados salvos não puderam ser lidos
 let exemplo = false;
 let hoje = c.paraTexto(new Date());
 let diaAberto = hoje;
@@ -145,7 +145,7 @@ function telaMetas() {
     ${lista.length < c.MAX_METAS ? formularioNova() : `<p class="dica">Limite atingido. Arquive uma para criar outra.</p>`}
     <ul class="lista">${lista.map((m) => `<li class="item"><span>${seguro(m.nome)}</span><button data-acao="editar" data-id="${seguro(m.id)}">Editar</button></li>`).join("")}</ul>
     ${arquivadas.length ? `<h2>Arquivadas</h2><ul class="lista">${arquivadas.map((m) => `<li class="item"><span>${seguro(m.nome)}</span><button data-acao="reativar" data-id="${seguro(m.id)}" ${lista.length >= c.MAX_METAS ? "disabled" : ""}>Reativar</button></li>`).join("")}</ul>` : ""}
-    ${exemplo ? "" : `<h2>Backup</h2>${backup.novo ? confirmacaoBackup() : areaBackup()}`}`;
+    ${exemplo ? "" : `<h2>Backup</h2>${backup.novo ? confirmacaoBackup() : areaBackup()}${problema ? "" : areaIlegivel()}`}`;
 }
 
 function areaBackup() {
@@ -169,12 +169,26 @@ function confirmacaoBackup() {
 
 const avisoBackup = () => (backup.aviso ? `<p role="status"><b>${seguro(backup.aviso)}</b></p>` : "");
 
+// Aparece no topo de todas as telas quando a leitura falha e, depois, continua no fim de Metas.
+function areaIlegivel() {
+  const originais = dados.ilegiveis();
+  if (!originais.length) return "";
+  const textos = {
+    "guardado": "O conteúdo original está guardado neste aparelho e não será alterado.",
+    "sem cópia": "Falta espaço para guardar uma cópia do original. Para não apagar ele, o app não vai salvar nada novo. Copie o conteúdo e cole em um lugar seguro.",
+  };
+  return `
+    <h2>${problema ? "Não consegui ler seus dados salvos" : "Dados que não consegui ler"}</h2>
+    <p>${textos[problema ?? "guardado"]}</p>
+    ${originais.map((_, i) => `<p><button id="copiar-original-${i}" data-acao="copiar-original" data-n="${i}">Copiar conteúdo original${originais.length > 1 ? ` ${i + 1}` : ""}</button></p><textarea id="original-${i}" aria-label="Conteúdo original" readonly hidden></textarea>`).join("")}`;
+}
+
 const telas = { hoje: telaDia, mes: telaMes, evolucao: telaEvolucao, metas: telaMetas };
 
 function desenhar() {
   const nome = telas[location.hash.slice(1)] ? location.hash.slice(1) : "hoje";
   const foco = document.activeElement?.id;
-  tela.innerHTML = (recado ? `<p role="status"><b>${seguro(recado)}</b></p>` : "") + telas[nome]();
+  tela.innerHTML = (recado ? `<p role="status"><b>${seguro(recado)}</b></p>` : "") + (problema && !exemplo ? areaIlegivel() : "") + telas[nome]();
   recado = "";
   backup.aviso = "";
   $("#aviso-exemplo").hidden = !exemplo;
@@ -234,6 +248,11 @@ const acoes = {
     try { await navigator.clipboard.writeText(texto); recado = "Backup copiado."; desenhar(); }
     catch { $("#texto-backup").value = texto; $("#texto-backup").select(); }
   },
+  async "copiar-original"({ n }) {
+    const texto = dados.ilegiveis()[n];
+    try { await navigator.clipboard.writeText(texto); $(`#copiar-original-${n}`).textContent = "Conteúdo copiado"; }
+    catch { const campo = $(`#original-${n}`); campo.hidden = false; campo.value = texto; campo.select(); }
+  },
   "cancelar-backup"() { backup.novo = null; desenhar(); },
   "confirmar-backup"() {
     if (trocarDados(backup.novo, "Backup restaurado.")) backup = { texto: "", novo: null, aviso: backup.aviso };
@@ -281,7 +300,7 @@ $("#excluir").onclick = (evento) => {
   editor.close(); gravar();
 };
 $("#fechar").onclick = () => editor.close();
-$("#sair-exemplo").onclick = () => { exemplo = false; estado = dados.carregar(); diaAberto = hoje; location.hash === "#hoje" ? desenhar() : (location.hash = "hoje"); };
+$("#sair-exemplo").onclick = () => { exemplo = false; ({ estado, problema } = dados.carregar()); diaAberto = hoje; location.hash === "#hoje" ? desenhar() : (location.hash = "hoje"); };
 addEventListener("hashchange", () => { desenhar(); scrollTo(0, 0); });
 
 // No iPhone o app pode ficar aberto de um dia para o outro.
