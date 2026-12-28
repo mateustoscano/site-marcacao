@@ -1,74 +1,78 @@
-:root{color-scheme:light dark;
---papel:light-dark(#fff,#10142b);--linha:light-dark(#dfe5f3,#1d2444);--tinta:light-dark(#18225c,#e4e8ff);
---fraca:light-dark(#59618a,#a3abd4);--azul:light-dark(#2438a8,#8fa2ff);--verde:light-dark(#157a3c,#5fd38a);
---vermelho:light-dark(#c62334,#ff8089);--sobre:light-dark(#fff,#10142b)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+/* Tema único, sempre escuro. As variáveis têm o nome da função, não da cor. */
+:root{color-scheme:dark;
+--fundo:#0b0b0c;--superficie:#161618;--quadriculado:#1c1c1f;--divisoria:#34343a;
+--texto:#f4f4f5;--texto-fraco:#a6a6ad;
+--destaque:#ff4d57; /* textos, bordas e gráficos */
+--cheio:#d11a2a;--sobre-cheio:#fff; /* fundo com texto em cima */
+--certo:#5fd38a;--errado:#8a8a92}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
-body{margin:0;min-height:100dvh;color:var(--tinta);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip;
-background:linear-gradient(var(--linha) 1px,transparent 1px) 0 0/24px 24px,linear-gradient(90deg,var(--linha) 1px,transparent 1px) 0 0/24px 24px,var(--papel)}
+body{margin:0;min-height:100dvh;color:var(--texto);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip;
+background:linear-gradient(var(--quadriculado) 1px,transparent 1px) 0 0/24px 24px,linear-gradient(90deg,var(--quadriculado) 1px,transparent 1px) 0 0/24px 24px,var(--fundo)}
 main{max-width:680px;margin:auto;padding:calc(24px + env(safe-area-inset-top,0px)) 18px calc(110px + env(safe-area-inset-bottom,0px))}
-h1{font:700 38px/1.1 Kalam,cursive;color:var(--azul);margin:0}
+h1{font:700 38px/1.1 Kalam,cursive;color:var(--destaque);margin:0}
 h2{font-size:20px;line-height:1.25;margin:32px 0 10px}
 p{margin:6px 0}
-.dica{color:var(--fraca);font-size:15px}
+.dica{color:var(--texto-fraco);font-size:15px}
 button,input,select,textarea{font:inherit;color:inherit;min-height:46px;border-radius:8px}
-button{cursor:pointer;background:var(--papel);border:1.5px solid var(--azul);color:var(--azul);font-weight:600;padding:8px 16px}
-button:disabled{opacity:.4;cursor:default}
-.cheio{background:var(--azul);color:var(--sobre)}
-.perigo{border-color:var(--vermelho);color:var(--vermelho)}
-input,select,textarea{width:100%;background:var(--papel);border:1.5px solid var(--fraca);padding:8px 12px}
-:focus-visible{outline:3px solid var(--azul);outline-offset:2px}
-nav{position:fixed;inset:auto 0 0;display:grid;grid-template-columns:repeat(4,1fr);background:var(--azul);padding-bottom:env(safe-area-inset-bottom,0px)}
-nav a{color:var(--sobre);text-decoration:none;text-align:center;padding:16px 4px;font-weight:600}
-nav a[aria-current]{background:var(--papel);color:var(--azul)}
-nav a:focus-visible{outline-color:var(--sobre);outline-offset:-5px}
-#aviso-exemplo{background:var(--azul);color:var(--sobre);padding:calc(8px + env(safe-area-inset-top,0px)) 18px 8px;display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;justify-content:center}
+button{cursor:pointer;background:var(--superficie);border:1.5px solid var(--texto-fraco);color:var(--texto);font-weight:600;padding:8px 16px}
+button:disabled{border-color:var(--divisoria);color:var(--texto-fraco);cursor:default}
+.cheio{background:var(--cheio);border-color:var(--cheio);color:var(--sobre-cheio)}
+.perigo{border-color:var(--destaque)}
+input,select,textarea{width:100%;background:var(--superficie);border:1.5px solid var(--texto-fraco);padding:8px 12px}
+::placeholder{color:var(--texto-fraco);opacity:1}
+:focus-visible{outline:3px solid var(--destaque);outline-offset:2px}
+nav{position:fixed;inset:auto 0 0;display:grid;grid-template-columns:repeat(4,1fr);background:var(--superficie);border-top:1px solid var(--divisoria);padding-bottom:env(safe-area-inset-bottom,0px)}
+nav a{color:var(--texto-fraco);text-decoration:none;text-align:center;padding:16px 4px;font-weight:600}
+nav a[aria-current]{color:var(--destaque);box-shadow:inset 0 3px var(--destaque)}
+nav a:focus-visible{outline-offset:-5px}
+#aviso-exemplo{background:var(--superficie);border-bottom:2px solid var(--destaque);padding:calc(8px + env(safe-area-inset-top,0px)) 18px 8px;display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;justify-content:center}
 /* topo com setas: usado em Dia e Mês */
 .topo{display:grid;grid-template-columns:46px 1fr 46px;gap:12px;align-items:center;text-align:center}
 .topo button{padding:0;font-size:24px}
 /* lista do dia */
 .placar{display:flex;align-items:baseline;justify-content:center;gap:10px;margin:20px 0 14px}
-.placar b{font:700 60px/1 Kalam,cursive;color:var(--verde)}
-.lista{list-style:none;margin:0;padding:0;border-top:2px solid var(--azul);background:var(--papel)}
-.lista li{border-bottom:1px solid var(--linha)}
-.meta{width:100%;min-height:62px;display:grid;grid-template-columns:36px 1fr auto;gap:14px;align-items:center;text-align:left;border:0;border-radius:0;color:var(--tinta);padding:8px 6px;background:none;font-size:17px;overflow-wrap:anywhere}
-.meta:disabled{opacity:1}
-.caixa{width:34px;height:34px;border:2px solid var(--fraca);border-radius:5px}
-.caixa svg,.dia svg{display:block;width:100%;height:100%;fill:none;stroke:var(--verde);stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round;overflow:visible}
+.placar b{font:700 60px/1 Kalam,cursive;color:var(--destaque)}
+.lista{list-style:none;margin:0;padding:0;border-top:2px solid var(--destaque);background:var(--superficie)}
+.lista li{border-bottom:1px solid var(--divisoria)}
+.meta{width:100%;min-height:62px;display:grid;grid-template-columns:36px 1fr auto;gap:14px;align-items:center;text-align:left;border:0;border-radius:0;color:var(--texto);padding:8px 12px;background:none;font-size:17px;overflow-wrap:anywhere}
+.meta:disabled{color:var(--texto)}
+.caixa{width:34px;height:34px;border:2px solid var(--texto-fraco);border-radius:5px}
+.caixa svg,.dia svg{display:block;width:100%;height:100%;fill:none;stroke:var(--certo);stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round;overflow:visible}
 .caixa path{stroke-dasharray:40;stroke-dashoffset:40;transition:stroke-dashoffset .25s}
-[aria-pressed=true] .caixa{border-color:var(--verde)}
+[aria-pressed=true] .caixa{border-color:var(--certo)}
 [aria-pressed=true] .caixa path{stroke-dashoffset:0}
-.meta small{color:var(--fraca);font-weight:400;font-size:14px}
+.meta small{color:var(--texto-fraco);font-weight:400;font-size:14px}
 /* mês */
 .semana{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-top:8px}
-.semana span{text-align:center;color:var(--fraca);font-size:14px}
-.dia{position:relative;aspect-ratio:1;min-height:0;padding:0;border:1px solid var(--linha);color:var(--tinta);overflow:hidden;font-size:15px;background:linear-gradient(to top,color-mix(in srgb,var(--verde) 38%,var(--papel)) var(--p,0%),var(--papel) var(--p,0%))}
-.dia.hoje{border:2.5px solid var(--azul)}
+.semana span{text-align:center;color:var(--texto-fraco);font-size:14px}
+.dia{position:relative;aspect-ratio:1;min-height:0;padding:0;border:1px solid var(--divisoria);color:var(--texto);overflow:hidden;font-size:15px;background:linear-gradient(to top,var(--cheio) var(--p,0%),var(--superficie) var(--p,0%))}
+.dia:disabled{color:var(--texto-fraco);background:none}
+.dia.hoje{border:2.5px solid var(--texto)}
 .dia svg{position:absolute;inset:38% 28% 8%;width:44%;height:50%}
-.dia .x{stroke:var(--vermelho)}
+.dia .x{stroke:var(--errado)}
 .dia.marca{padding-bottom:45%}
 /* evolução */
-.numeros{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:18px 0;border-block:2px solid var(--azul);background:var(--papel)}
-.numeros div{padding:14px 6px;text-align:center;font-size:14px;line-height:1.3;color:var(--fraca)}
-.numeros b{display:block;font:700 34px/1.1 Kalam,cursive;color:var(--azul)}
-.barras{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:5px;height:210px;align-items:end;border-bottom:2px solid var(--azul);background:var(--papel);padding-top:8px}
+.numeros{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:18px 0;border-block:2px solid var(--destaque);background:var(--superficie)}
+.numeros div{padding:14px 6px;text-align:center;font-size:14px;line-height:1.3;color:var(--texto-fraco)}
+.numeros b{display:block;font:700 34px/1.1 Kalam,cursive;color:var(--destaque)}
+.barras{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:5px;height:210px;align-items:end;border-bottom:2px solid var(--destaque);background:var(--superficie);padding:8px 6px 0}
 .barras div{display:flex;flex-direction:column;justify-content:end;height:100%;text-align:center;font-size:13px}
-.barras i{background:var(--azul);min-height:2px;border-radius:3px 3px 0 0}
-.barras div:last-child i{background:var(--verde)}
-.eixo{display:flex;justify-content:space-between;font-size:14px;color:var(--fraca)}
-.linha{padding:12px 0;border-bottom:1px solid var(--linha);background:var(--papel)}
+.barras i{background:var(--destaque);min-height:2px;border-radius:3px 3px 0 0}
+.eixo{display:flex;justify-content:space-between;font-size:14px;color:var(--texto-fraco)}
+.linha{padding:12px;border-bottom:1px solid var(--divisoria);background:var(--superficie)}
 .linha p{display:flex;justify-content:space-between;gap:12px;margin:0;overflow-wrap:anywhere}
 .linha b{white-space:nowrap}
-.trilho{height:12px;background:var(--linha);border-radius:6px;overflow:hidden;margin:6px 0}
-.trilho i{display:block;height:100%;background:var(--verde)}
+.trilho{height:12px;background:var(--divisoria);border-radius:6px;overflow:hidden;margin:6px 0}
+.trilho i{display:block;height:100%;background:var(--destaque)}
 /* metas */
 .nova{display:grid;grid-template-columns:1fr auto;gap:8px;margin:18px 0 10px}
 .opcoes{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
-.item{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 6px;overflow-wrap:anywhere}
+.item{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 12px;overflow-wrap:anywhere}
+.item button{flex-shrink:0}
 label{font-weight:600}
 textarea{min-height:90px;font-size:16px}
-dialog{border:2px solid var(--azul);border-radius:12px;background:var(--papel);color:var(--tinta);width:min(440px,calc(100vw - 32px));padding:20px}
+dialog{border:2px solid var(--destaque);border-radius:12px;background:var(--superficie);color:var(--texto);width:min(440px,calc(100vw - 32px));padding:20px}
 dialog::backdrop{background:#0009}
 dialog h2{margin-top:0}
 dialog form{display:grid;gap:10px}
