@@ -50,8 +50,14 @@ nav svg{width:24px;height:24px}
 .area{height:139px;margin-bottom:8px;padding:0 5px;display:flex;align-items:flex-end;border-bottom:1px solid var(--contorno);
 background:repeating-linear-gradient(var(--divisoria) 0 1px,transparent 1px calc(138px/var(--intervalos)))}
 .area i{width:100%;background:var(--destaque-fraco);border-radius:5px 5px 0 0}
-.coluna:last-child{color:var(--destaque)}
-.coluna:last-child i{background:var(--destaque)}
+.atual{color:var(--destaque)}
+.atual i{background:var(--destaque)}
+/* 12 semanas: mesma altura do gráfico de 7 dias, para a lista de metas não pular na troca */
+.semanas{grid-template-columns:38px repeat(12,minmax(0,1fr))}
+.semanas .area{padding:0 3px}
+.semanas i{min-height:3px;border-radius:4px 4px 0 0} /* 0% aparece como um risco; semana sem metas não tem barra */
+.legenda{grid-column:2/-1;height:18px;display:flex;justify-content:space-between;color:var(--texto-fraco);font-size:13px}
+.legenda span:last-child{color:var(--destaque)}
 .coluna:focus-visible{outline-offset:-2px}
 .atencao{background:var(--superficie);border-left:3px solid var(--destaque);border-radius:0 14px 14px 0;padding:14px;overflow-wrap:anywhere}
 .atencao b{display:block;color:var(--destaque)}

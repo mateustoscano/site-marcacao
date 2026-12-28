@@ -19,7 +19,7 @@ Feito com HTML, CSS e JavaScript puro, sem framework.
 ## Telas
 | Endereço | O que mostra |
 |---|---|
-| `#inicio` | Gráfico dos últimos 7 dias, metas de hoje e a meta que precisa de atenção |
+| `#inicio` | Gráfico de 7 dias ou 12 semanas, metas de hoje e a meta que precisa de atenção |
 | `#linha-do-tempo` | Dia, Semana (planilha de domingo a sábado) e Mês |
 | `#metas` | Metas ativas e arquivadas |
 | `#meta/id` | Detalhe: sequência, calendário do mês, editar nome, arquivar e excluir |

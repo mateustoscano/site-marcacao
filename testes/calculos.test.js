@@ -126,3 +126,21 @@ test("link do detalhe leva o id da meta", () => {
   assert.deepEqual(c.telaDoLink(c.linkDaMeta("id com espaço/#")), { tela: "meta", id: "id com espaço/#" });
   assert.deepEqual(c.telaDoLink("#meta/%"), { tela: "metas" }); // endereço estragado
 });
+test("12 semanas: blocos de 7 dias seguidos, e o último termina hoje", () => {
+  const semanas = c.ultimasSemanas(estado, "2026-12-10");
+  assert.equal(semanas.length, 12);
+  assert.deepEqual([semanas[0].inicio, semanas[0].fim], ["2026-09-18", "2026-09-24"]);
+  assert.deepEqual([semanas[11].inicio, semanas[11].fim], ["2026-12-04", "2026-12-10"]);
+  for (let i = 1; i < 12; i++) assert.equal(semanas[i].inicio, c.somarDias(semanas[i - 1].fim, 1));
+});
+test("12 semanas: porcentagem de cada semana, sem contar o que falta hoje", () => {
+  const semanas = c.ultimasSemanas(estado, "2026-12-10");
+  // 27/11 a 3/12: "a" em 1, 2 e 3 (faltou dia 2) e "b" em 3.
+  assert.deepEqual([semanas[10].feitas, semanas[10].total, semanas[10].porcento], [3, 4, 75]);
+  // 4 a 10/12: "a" de 4 a 9 (só dia 4 feito) e "b" em 4 (não feita). Dia 10 é hoje.
+  assert.deepEqual([semanas[11].feitas, semanas[11].total, semanas[11].porcento], [1, 7, 14]);
+});
+test("12 semanas: sem meta ativa não tem porcentagem; com meta e nada feito é 0%", () => {
+  assert.equal(c.ultimasSemanas(estado, "2026-12-10")[9].porcento, null);
+  assert.equal(c.ultimasSemanas(estado, "2026-12-20")[11].porcento, 0);
+});

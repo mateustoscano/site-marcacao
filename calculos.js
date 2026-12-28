@@ -79,6 +79,16 @@ export function ultimosDias(estado, hoje, quantos = 7) {
   });
 }
 
+// Conta de cada uma das últimas semanas. São blocos de 7 dias, e o último termina hoje.
+// "porcento" é null na semana em que nenhuma meta valia.
+export function ultimasSemanas(estado, hoje, quantas = 12) {
+  return Array.from({ length: quantas }, (_, i) => {
+    const fim = somarDias(hoje, -7 * (quantas - 1 - i));
+    const inicio = somarDias(fim, -6);
+    return { inicio, fim, ...contar(estado, inicio, fim, hoje) };
+  });
+}
+
 // Os 7 dias da semana de "dia", de domingo a sábado.
 export function semanaDe(dia) {
   const domingo = somarDias(dia, -paraData(dia).getDay());

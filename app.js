@@ -17,6 +17,7 @@ let exemplo = false;
 let hoje = c.paraTexto(new Date());
 let diaAberto = hoje; // dia das metas que estão na tela, no Início e na aba Dia
 let telaAtual = "inicio";
+let periodo = "dias"; // gráfico do Início: "dias" (7 dias) ou "semanas" (12 semanas)
 let modoLinha = "semana"; // aba da Linha do tempo: "dia", "semana" ou "mes"
 let semanaAberta = hoje; // qualquer dia da semana que está na tela
 let metaAberta = ""; // id da meta no Detalhe
@@ -56,32 +57,60 @@ function convite() {
 
 function telaInicio() {
   if (!estado.metas.length) return convite();
-  const dias = c.ultimosDias(estado, hoje);
-  const soma = (campo) => dias.reduce((total, d) => total + d[campo], 0);
+  const { subtitulo, numero, detalhe, desenho } = periodo === "semanas" ? evolucaoSemanas() : evolucaoDias();
   const metas = c.metasDoDia(estado, diaAberto);
   const feitas = metas.filter((m) => c.estaMarcada(estado, diaAberto, m.id)).length;
   const atencao = c.precisaDeAtencao(estado, hoje);
   const nome = nomeDoDia(diaAberto)?.toLowerCase() ?? formatar(diaAberto, { day: "numeric", month: "long" });
   return `
     <div class="resumo">
-      <div><h1>Sua evolução</h1><p class="dica">Metas cumpridas nos últimos 7 dias</p></div>
-      <div><b>${soma("feitas")}</b><span class="dica">de ${soma("total")}</span></div>
+      <div><h1>Sua evolução</h1><p class="dica">${subtitulo}</p></div>
+      <div><b>${numero}</b><span class="dica">${detalhe}</span></div>
     </div>
-    ${grafico(dias)}
+    ${seletor("periodo", "Período do gráfico", { dias: "7 dias", semanas: "12 semanas" }, periodo)}
+    ${desenho}
     <div class="titulo"><h2>Metas de ${nome}</h2>${metas.length ? `<b>${feitas} de ${metas.length}</b>` : ""}</div>
     ${metas.length ? listaDoDia(metas) : `<p>Nenhuma meta ativa.</p><button class="cheio largo" data-acao="nova">Criar meta</button>`}
     ${diaAberto === hoje ? "" : `<button class="largo" data-acao="voltar-hoje">Voltar para hoje</button>`}
     ${atencao ? `<p class="atencao"><b>Precisa de atenção</b> ${seguro(atencao.meta.nome)}: ${atencao.porcento}% nos últimos 30 dias.</p>` : ""}`;
 }
 
-function grafico(dias) {
+const seletor = (acao, rotulo, opcoes, atual) => `
+  <div class="seletor" role="group" aria-label="${rotulo}">${Object.entries(opcoes).map(([valor, nome]) => `<button id="${acao}-${valor}" data-acao="${acao}" data-valor="${valor}" aria-pressed="${valor === atual}">${nome}</button>`).join("")}</div>`;
+
+const eixo = (marcas, unidade = "") => `<div class="eixo" aria-hidden="true">${marcas.map((n) => `<span>${n}${unidade}</span>`).join("")}</div>`;
+
+function evolucaoDias() {
+  const dias = c.ultimosDias(estado, hoje);
+  const soma = (campo) => dias.reduce((total, d) => total + d[campo], 0);
   const marcas = c.marcasDoEixo(Math.max(...dias.map((d) => d.total)));
-  return `
+  const desenho = `
     <div class="grafico" style="--intervalos:${marcas.length - 1}">
-      <div class="eixo" aria-hidden="true">${marcas.map((n) => `<span>${n}</span>`).join("")}</div>
-      ${dias.map(({ dia, feitas, total }) => `<button class="coluna" data-acao="abrir-dia" data-dia="${dia}" aria-label="${formatar(dia, { weekday: "long", day: "numeric", month: "long" })}: ${feitas} de ${total} cumpridas">
+      ${eixo(marcas)}
+      ${dias.map(({ dia, feitas, total }) => `<button class="coluna ${dia === hoje ? "atual" : ""}" data-acao="abrir-dia" data-dia="${dia}" aria-label="${formatar(dia, { weekday: "long", day: "numeric", month: "long" })}: ${feitas} de ${total} cumpridas">
         <span class="area"><i style="height:${(feitas / marcas[0]) * 100}%"></i></span>${dia === hoje ? "hoje" : diaDaSemana(dia)}</button>`).join("")}
     </div>`;
+  return { subtitulo: "Metas cumpridas nos últimos 7 dias", numero: soma("feitas"), detalhe: `de ${soma("total")}`, desenho };
+}
+
+function evolucaoSemanas() {
+  const semanas = c.ultimasSemanas(estado, hoje);
+  const conta = c.contar(estado, semanas[0].inicio, hoje, hoje);
+  const marcas = c.marcasDoEixo(100);
+  const data = (dia, mes) => formatar(dia, { day: "numeric", month: mes });
+  const desenho = `
+    <div class="grafico semanas" style="--intervalos:${marcas.length - 1}">
+      ${eixo(marcas, "%")}
+      ${semanas.map(({ inicio, fim, porcento }) => `<span class="coluna ${fim === hoje ? "atual" : ""}" role="img" aria-label="${data(inicio, "long")} a ${data(fim, "long")}: ${porcento === null ? "sem metas para contar" : `${porcento}% cumprido`}">
+        <span class="area">${porcento === null ? "" : `<i style="height:${porcento}%"></i>`}</span></span>`).join("")}
+      <p class="legenda" aria-hidden="true"><span>até ${data(semanas[0].fim, "short").replace(".", "")}</span><span>últimos 7 dias</span></p>
+    </div>`;
+  return {
+    subtitulo: "Porcentagem em 12 semanas",
+    numero: conta.porcento === null ? "–" : `${conta.porcento}%`,
+    detalhe: conta.total ? `${conta.feitas} de ${conta.total}` : "sem registros",
+    desenho,
+  };
 }
 
 const diaDaSemana = (dia) => SEMANA[c.paraData(dia).getDay()];
@@ -109,11 +138,10 @@ const cumprido = (conta, vazio) => (conta.porcento === null ? vazio : `${conta.p
 
 function telaLinhaDoTempo() {
   if (!estado.metas.length) return convite();
-  const modos = { dia: ["Dia", telaDia], semana: ["Semana", telaSemana], mes: ["Mês", telaMes] };
   return `
     <h1>Linha do tempo</h1>
-    <div class="seletor" role="group" aria-label="Período">${Object.entries(modos).map(([modo, [nome]]) => `<button id="modo-${modo}" data-acao="modo" data-modo="${modo}" aria-pressed="${modo === modoLinha}">${nome}</button>`).join("")}</div>
-    ${modos[modoLinha][1]()}`;
+    ${seletor("modo", "Período", { dia: "Dia", semana: "Semana", mes: "Mês" }, modoLinha)}
+    ${{ dia: telaDia, semana: telaSemana, mes: telaMes }[modoLinha]()}`;
 }
 
 function telaDia() {
@@ -299,13 +327,14 @@ function desenhar() {
   if (foco) document.getElementById(foco)?.focus({ preventScroll: true });
 }
 
-// Lê o endereço e escolhe a tela. O Início sempre abre em hoje.
+// Lê o endereço e escolhe a tela. O Início sempre abre em hoje e em 7 dias.
 function abrirLink() {
   const { tela: nome, modo, id } = c.telaDoLink(location.hash);
   telaAtual = nome;
   if (id) { metaAberta = id; mesAberto = hoje.slice(0, 7); }
   if (modo) modoLinha = modo;
   if (nome === "inicio" || modo === "dia") diaAberto = hoje;
+  if (nome === "inicio") periodo = "dias";
   desenhar();
 }
 
@@ -355,7 +384,8 @@ const acoes = {
   dia({ n }) { diaAberto = c.somarDias(diaAberto, Number(n)); desenhar(); },
   "voltar-hoje"() { diaAberto = hoje; desenhar(); },
   "abrir-dia"({ dia }) { diaAberto = dia; modoLinha = "dia"; irPara("linha-do-tempo"); },
-  modo({ modo }) { modoLinha = modo; desenhar(); },
+  modo({ valor }) { modoLinha = valor; desenhar(); },
+  periodo({ valor }) { periodo = valor; desenhar(); },
   semana({ n }) { semanaAberta = c.somarDias(semanaAberta, 7 * n); desenhar(); },
   mes({ n }) {
     const [ano, mes] = mesAberto.split("-").map(Number);
