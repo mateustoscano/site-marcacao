@@ -23,6 +23,19 @@ test("corrige até 7 dias atrás, nunca o futuro", () => {
   assert.equal(c.podeEditar("2026-12-20", "2026-12-28"), false);
   assert.equal(c.podeEditar("2026-12-29", "2026-12-28"), false);
 });
+test("toque depois da meia-noite marca o dia que estava na tela, como depois", () => {
+  const marcas = c.alternarMarca({}, "2026-12-28", "a", "2026-12-29", "2026-12-29T03:01:00.000Z");
+  assert.deepEqual(marcas, { "2026-12-28": { a: { em: "2026-12-29T03:01:00.000Z", depois: true } } });
+});
+test("toque no próprio dia não conta como depois", () => {
+  assert.equal(c.alternarMarca({}, "2026-12-28", "a", "2026-12-28", "x")["2026-12-28"].a.depois, false);
+});
+test("segundo toque desmarca só aquela meta e não deixa dia vazio", () => {
+  const duas = { "2026-12-28": { a: marca, b: marca } };
+  const uma = c.alternarMarca(duas, "2026-12-28", "a", "2026-12-28", "x");
+  assert.deepEqual(uma, { "2026-12-28": { b: marca } });
+  assert.deepEqual(c.alternarMarca(uma, "2026-12-28", "b", "2026-12-28", "x"), {});
+});
 test("conta feitas e total", () => assert.deepEqual(c.contar(estado, "2026-12-01", "2026-12-04", "2026-12-10"), { feitas: 4, total: 6, porcento: 67 }));
 test("hoje sem marcar não conta como falha", () => assert.equal(c.contar(estado, "2026-12-04", "2026-12-04", "2026-12-04").total, 1));
 test("sequência ignora hoje ainda não marcado", () => {

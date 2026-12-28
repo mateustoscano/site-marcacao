@@ -39,6 +39,15 @@ export function podeEditar(dia, hoje) {
   return dia <= hoje && dia >= somarDias(hoje, -DIAS_PARA_CORRIGIR);
 }
 
+// Marca ou desmarca uma meta e devolve as marcas novas, sem alterar as recebidas.
+// "dia" é o que estava na tela no toque. Se a data já virou, a marca conta como "depois".
+export function alternarMarca(marcas, dia, id, hoje, em) {
+  const { [dia]: marcasDoDia = {}, ...outrosDias } = marcas;
+  const { [id]: marcada, ...outrasMetas } = marcasDoDia;
+  const novas = marcada ? outrasMetas : { ...outrasMetas, [id]: { em, depois: dia < hoje } };
+  return Object.keys(novas).length ? { ...outrosDias, [dia]: novas } : outrosDias;
+}
+
 // Conta metas feitas e possíveis entre dois dias (inclusive).
 // O que ainda não foi marcado hoje não conta como falha: o dia não acabou.
 export function contar(estado, inicio, fim, hoje, id = null) {

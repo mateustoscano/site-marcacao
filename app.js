@@ -169,12 +169,12 @@ function criarMeta(texto) {
 
 const acoes = {
   marcar({ id }) {
+    // Se a data virou, atualizarData passa para o dia novo. O toque vale para o dia que estava na tela.
+    const diaNaTela = diaAberto;
     atualizarData();
+    diaAberto = diaNaTela;
     if (!c.podeEditar(diaAberto, hoje)) return desenhar();
-    const marcas = (estado.marcas[diaAberto] ??= {});
-    if (marcas[id]) delete marcas[id];
-    else marcas[id] = { em: new Date().toISOString(), depois: diaAberto < hoje };
-    if (!Object.keys(marcas).length) delete estado.marcas[diaAberto];
+    estado.marcas = c.alternarMarca(estado.marcas, diaAberto, id, hoje, new Date().toISOString());
     gravar();
   },
   dia({ n }) { diaAberto = c.somarDias(diaAberto, Number(n)); desenhar(); },
