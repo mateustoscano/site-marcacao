@@ -25,14 +25,48 @@ export function estaMarcada(estado, dia, id) {
   return Boolean(estado.marcas[dia]?.[id]);
 }
 
-// Uma meta tem períodos ({de, ate}) porque pode ser arquivada e voltar depois.
-// Assim, mudar as metas hoje não altera a conta dos dias antigos.
+// Uma meta tem períodos ({de, ate, dias}) porque pode ser arquivada, voltar depois ou mudar
+// de dias. Assim, mudar as metas hoje não altera a conta dos dias antigos.
+// "dias" são os dias da semana em que ela vale, de 0 (domingo) a 6 (sábado). Sem "dias", vale todo dia.
+export const DIAS_DA_SEMANA = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+const TODO_DIA = [0, 1, 2, 3, 4, 5, 6];
+
+const noPeriodo = (p, dia) => p.de <= dia && (!p.ate || dia < p.ate);
+const valeEm = (p, dia) => noPeriodo(p, dia) && (!p.dias || p.dias.includes(paraData(dia).getDay()));
+
+// Folga: a meta existe nesse dia, mas não vale no dia da semana. Arquivada não é folga.
+const ehFolga = (meta, dia) => meta.periodos.some((p) => noPeriodo(p, dia)) && !meta.periodos.some((p) => valeEm(p, dia));
+
+// Metas que contam no dia. Uma marca já feita sempre conta, mesmo em dia de folga.
 export function metasDoDia(estado, dia) {
-  return estado.metas.filter(
-    (meta) =>
-      estaMarcada(estado, dia, meta.id) ||
-      meta.periodos.some((p) => p.de <= dia && (!p.ate || dia < p.ate))
-  );
+  return estado.metas.filter((meta) => estaMarcada(estado, dia, meta.id) || meta.periodos.some((p) => valeEm(p, dia)));
+}
+
+// Dia sem nada para fazer porque todas as metas que existiam estavam de folga.
+export function diaDeFolga(estado, dia) {
+  return !metasDoDia(estado, dia).length && estado.metas.some((meta) => ehFolga(meta, dia));
+}
+
+export const diasDaMeta = (meta) => meta.periodos.at(-1)?.dias ?? TODO_DIA;
+
+export function textoDosDias(dias) {
+  if (dias.length === 7) return "todo dia";
+  const ordem = [...dias].sort();
+  return ordem.join() === "1,2,3,4,5" ? "seg a sex" : ordem.map((d) => DIAS_DA_SEMANA[d]).join(", ");
+}
+
+// Todo dia fica sem "dias", igual aos dados antigos.
+export function novoPeriodo(de, dias) {
+  return dias.length === 7 ? { de, ate: null } : { de, ate: null, dias: [...dias].sort() };
+}
+
+// Devolve os períodos com os dias novos valendo a partir de hoje. O passado não muda.
+export function mudarDias(periodos, dias, hoje) {
+  const atual = periodos.find((p) => !p.ate);
+  if (!atual || textoDosDias(atual.dias ?? TODO_DIA) === textoDosDias(dias)) return periodos;
+  const outros = periodos.filter((p) => p !== atual);
+  if (atual.de >= hoje) return [...outros, novoPeriodo(atual.de, dias)];
+  return [...outros, { ...atual, ate: hoje }, novoPeriodo(hoje, dias)];
 }
 
 export function podeEditar(dia, hoje) {
@@ -95,10 +129,11 @@ export function semanaDe(dia) {
   return Array.from({ length: 7 }, (_, i) => somarDias(domingo, i));
 }
 
-// "cumprida", "não cumprida" ou "" (em branco): futuro, meta que não valia, hoje ainda não
-// marcada ou dia sem nenhuma marca, em que provavelmente o app nem foi aberto.
+// "cumprida", "não cumprida", "folga" ou "" (em branco): futuro, meta que não existia, hoje ainda
+// não marcada ou dia sem nenhuma marca, em que provavelmente o app nem foi aberto.
 export function situacao(estado, dia, id, hoje) {
   if (estaMarcada(estado, dia, id)) return "cumprida";
+  if (dia <= hoje && estado.metas.some((m) => m.id === id && ehFolga(m, dia))) return "folga";
   const metas = metasDoDia(estado, dia);
   const valia = metas.some((m) => m.id === id);
   const temMarca = metas.some((m) => estaMarcada(estado, dia, m.id));
@@ -161,13 +196,16 @@ export function telaDoLink(link) {
   return LINKS.get(link) ?? LINKS.get("#inicio");
 }
 
-// Dias seguidos cumprindo uma meta, contando de hoje para trás.
+// Vezes seguidas cumprindo uma meta, contando de hoje para trás. A folga não soma nem quebra,
+// e hoje ainda não marcado também não quebra. Dia com a meta arquivada quebra.
+// A busca sempre termina: ela só passa por dia marcado ou de folga. As marcas têm fim, toda
+// semana de um período tem ao menos um dia que vale, e antes do primeiro período não há folga.
 export function sequenciaAtual(estado, id, hoje) {
-  let dia = estaMarcada(estado, hoje, id) ? hoje : somarDias(hoje, -1);
-  let dias = 0;
-  while (estaMarcada(estado, dia, id)) {
-    dias++;
-    dia = somarDias(dia, -1);
+  const meta = estado.metas.find((m) => m.id === id);
+  if (!meta) return 0;
+  let vezes = 0;
+  for (let dia = hoje; ; dia = somarDias(dia, -1)) {
+    if (estaMarcada(estado, dia, id)) vezes++;
+    else if (dia !== hoje && !ehFolga(meta, dia)) return vezes;
   }
-  return dias;
 }

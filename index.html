@@ -26,20 +26,20 @@
 <dialog id="nova" aria-labelledby="nova-titulo">
   <div class="titulo"><h2 id="nova-titulo">Nova meta</h2><button class="fechar" data-acao="fechar-nova" aria-label="Fechar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button></div>
   <form id="form-nova" autocomplete="off">
-    <label for="nome-nova">O que você quer cumprir todo dia?</label>
+    <label for="nome-nova">O que você quer cumprir?</label>
     <input id="nome-nova" maxlength="60" required aria-describedby="aviso-nova">
-    <p id="aviso-nova" role="alert" hidden></p>
     <div class="opcoes">
       <button type="button" data-acao="sugestao" data-nome="Estudar 7 horas">Estudar 7 horas</button>
       <button type="button" data-acao="sugestao" data-nome="Caminhar">Caminhar</button>
       <button type="button" data-acao="sugestao" data-nome="Sem refrigerante">Sem refrigerante</button>
     </div>
+    <fieldset><legend>Em quais dias?</legend><div class="escolha-dias"></div></fieldset>
     <p class="dica">Só marque se cumprir inteira. Fez 5 de 7 horas? Não marca.</p>
-    <button class="cheio largo">Criar meta</button>
+    <div class="fim"><p id="aviso-nova" role="alert" hidden></p><button class="cheio largo">Criar meta</button></div>
   </form>
   <div id="limite-nova" hidden>
     <p id="texto-limite"></p>
-    <button class="cheio largo" data-acao="ver-metas">Ver minhas metas</button>
+    <div class="fim"><button class="cheio largo" data-acao="ver-metas">Ver minhas metas</button></div>
   </div>
 </dialog>
 <dialog id="editor" aria-labelledby="editor-titulo">
@@ -48,7 +48,15 @@
     <label for="nome-editar">Nome da meta</label>
     <input id="nome-editar" maxlength="60" required>
     <p class="dica">Ficou mais fácil ou mais difícil (de 7h para 5h, por exemplo)? Arquive esta e crie outra, para o histórico continuar verdadeiro.</p>
-    <button class="cheio largo">Salvar nome</button>
+    <div class="fim"><button class="cheio largo">Salvar nome</button></div>
+  </form>
+</dialog>
+<dialog id="janela-dias" aria-labelledby="dias-titulo">
+  <div class="titulo"><h2 id="dias-titulo">Editar dias</h2><button class="fechar" data-acao="fechar-dias" aria-label="Fechar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button></div>
+  <form id="form-dias">
+    <fieldset><legend>Em quais dias?</legend><div class="escolha-dias"></div></fieldset>
+    <p class="dica">Vale a partir de hoje. O que já passou não muda.</p>
+    <div class="fim"><p id="aviso-dias" role="alert" hidden></p><button class="cheio largo">Salvar dias</button></div>
   </form>
 </dialog>
 <script type="module" src="app.js"></script>

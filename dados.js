@@ -1,7 +1,7 @@
 // Única parte do app que sabe ONDE os dados ficam.
 // Hoje: localStorage (memória do navegador). Depois: Supabase (banco na nuvem).
 // Na troca, só este arquivo deve mudar bastante.
-import { paraTexto, somarDias } from "./calculos.js";
+import { metasDoDia, novoPeriodo, paraTexto, somarDias } from "./calculos.js";
 
 const CHAVE = "marcacao-v1";
 const CHAVE_ANTERIOR = `${CHAVE}-antes-de-restaurar`;
@@ -16,12 +16,16 @@ export function novoId() {
 export function validar(valor) {
   const objeto = (x) => x && typeof x === "object" && !Array.isArray(x);
   const data = (x) => typeof x === "string" && /^\d{4}-\d{2}-\d{2}$/.test(x);
+  // Sem "dias" (dados antigos), a meta vale todo dia.
+  const diasDaSemana = (x) =>
+    x === undefined ||
+    (Array.isArray(x) && x.length > 0 && new Set(x).size === x.length && x.every((d) => Number.isInteger(d) && d >= 0 && d <= 6));
   const certo =
     objeto(valor) && valor.versao === 1 && Array.isArray(valor.metas) && objeto(valor.marcas) &&
     valor.metas.every(
       (m) =>
         objeto(m) && typeof m.id === "string" && typeof m.nome === "string" && Array.isArray(m.periodos) &&
-        m.periodos.every((p) => objeto(p) && data(p.de) && (p.ate === null || data(p.ate)))
+        m.periodos.every((p) => objeto(p) && data(p.de) && (p.ate === null || data(p.ate)) && diasDaSemana(p.dias))
     ) &&
     Object.entries(valor.marcas).every(([dia, marcas]) => data(dia) && objeto(marcas));
   if (!certo) throw new Error("Formato de backup inválido");
@@ -114,14 +118,15 @@ export function copiaAnterior() {
 // Dados inventados, só para mostrar os gráficos cheios. Nunca são salvos.
 export function gerarExemplo(hoje = paraTexto(new Date())) {
   const chances = { "Estudar 1 hora": 0.8, "Treinar": 0.55, "Ler 10 páginas": 0.65, "Dormir antes da meia-noite": 0.4, "Beber 2 L de água": 0.75 };
+  const diasDeTreino = [1, 3, 5]; // segunda, quarta e sexta
   const estado = estadoVazio();
   const inicio = somarDias(hoje, -83);
   let semente = 7;
   const sorteio = () => (semente = (semente * 16807) % 2147483647) / 2147483647;
-  estado.metas = Object.keys(chances).map((nome, i) => ({ id: `ex${i}`, nome, periodos: [{ de: inicio, ate: null }] }));
+  estado.metas = Object.keys(chances).map((nome, i) => ({ id: `ex${i}`, nome, periodos: [novoPeriodo(inicio, nome === "Treinar" ? diasDeTreino : [0, 1, 2, 3, 4, 5, 6])] }));
   for (let n = 0; n < 84; n++) {
     const dia = somarDias(inicio, n);
-    for (const meta of estado.metas) {
+    for (const meta of metasDoDia(estado, dia)) {
       if (sorteio() < chances[meta.nome] * (0.6 + n / 170)) (estado.marcas[dia] ??= {})[meta.id] = { em: null, depois: n % 13 === 0 };
     }
   }

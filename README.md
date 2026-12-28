@@ -22,7 +22,7 @@ Feito com HTML, CSS e JavaScript puro, sem framework.
 | `#inicio` | Gráfico de 7 dias ou 12 semanas, metas de hoje e a meta que precisa de atenção |
 | `#linha-do-tempo` | Dia, Semana (planilha de domingo a sábado) e Mês |
 | `#metas` | Metas ativas e arquivadas |
-| `#meta/id` | Detalhe: sequência, calendário do mês, editar nome, arquivar e excluir |
+| `#meta/id` | Detalhe: sequência, calendário do mês, editar nome e dias, arquivar e excluir |
 | `#ajustes` | Backup, desfazer, dados ilegíveis e dados de exemplo |
 
 O botão + abre a janela Nova meta em qualquer tela. Os links antigos continuam funcionando:
@@ -32,13 +32,16 @@ O botão + abre a janela Nova meta em qualquer tela. Os links antigos continuam 
 - Cada meta tem só dois estados: marcada ou não. O app não interpreta o texto da meta.
 - Dá para corrigir até 7 dias atrás. A marca feita depois fica identificada.
 - Cada meta guarda os períodos em que valeu, então mudar as metas não altera o histórico.
+- Cada meta vale nos dias da semana escolhidos (`dias` no período, de 0 = domingo a 6 = sábado). Período sem `dias` vale todo dia, como nos dados antigos.
+- Folga não conta como falha: fica fora do check-in e do total, e a sequência passa por cima dela. Marca já feita em dia de folga continua valendo.
+- Mudar os dias fecha o período atual e abre outro a partir de hoje, então o passado não muda.
 - O que falta marcar hoje não conta como falha até o dia acabar. Por isso, na planilha, hoje fica em branco, e não com ✗.
 - O toque vale para o dia que estava na tela, mesmo que a data tenha virado.
 - Na Semana e no Mês, dia sem nenhuma marca fica em branco, mas conta na porcentagem.
 - "Precisa de atenção" só aparece com 7 dias ou mais com alguma marca.
 
 ## Próximos passos
-- [ ] Mateus: criar `melhorSequencia(estado, id)` em `calculos.js`, com teste, e mostrar no Detalhe da meta (há um comentário em `telaDetalhe`, no `app.js`)
+- [ ] Mateus: criar `melhorSequencia(estado, id)` em `calculos.js`, com teste, pulando a folga como `sequenciaAtual`, e mostrar no Detalhe da meta (há um comentário em `telaDetalhe`, no `app.js`)
 - [ ] Mateus: criar um filtro de 7, 30 e 90 dias no gráfico do Início
 - [ ] Publicar no Cloudflare Pages
 - [ ] Login e banco no Supabase, com backup automático

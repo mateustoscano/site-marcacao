@@ -9,6 +9,9 @@ PWA de metas diárias em HTML, CSS e JavaScript puro. Veja o README.md para a es
 - JavaScript puro, sem framework e sem etapa de build.
 - A meta só tem dois estados: marcada ou não marcada.
 - Arquivar uma meta interrompe a sequência. É intencional, não corrija.
+- Cada período da meta pode ter `dias` (0 = domingo a 6 = sábado). Sem `dias`, vale todo dia: dados e backups antigos dependem disso.
+- Folga é diferente de falha, de dia futuro e de meta arquivada: não entra no total e não quebra a sequência. Mantenha essa diferença nas telas e no leitor de tela.
+- Para mudar períodos, use `novoPeriodo` e `mudarDias` (`calculos.js`). O passado de uma meta nunca muda.
 
 ## Interface
 - Telas: Início, Linha do tempo (Dia, Semana, Mês), Metas, Detalhe da meta e Ajustes. O + abre a janela Nova meta.
