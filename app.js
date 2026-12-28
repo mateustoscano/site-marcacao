@@ -1,6 +1,7 @@
 // Tela e cliques. As contas ficam em calculos.js e o armazenamento em dados.js.
 import * as c from "./calculos.js";
 import * as dados from "./dados.js";
+import { alturaNaTela, animarBarra, limparParticulas } from "./animacao.js";
 
 const $ = (seletor) => document.querySelector(seletor);
 const tela = $("#tela");
@@ -124,6 +125,9 @@ function evolucaoSemanas() {
     desenho,
   };
 }
+
+// Barra que muda ao marcar uma meta: a do dia ou, em 12 semanas, a última. Fora do Início, não existe.
+const barraDoGrafico = (dia) => $(periodo === "semanas" ? ".semanas .atual i" : `.coluna[data-dia="${dia}"] i`);
 
 const diaDaSemana = (dia) => SEMANA[c.paraData(dia).getDay()];
 
@@ -352,6 +356,7 @@ function abrirLink() {
   if (modo) modoLinha = modo;
   if (nome === "inicio" || modo === "dia") diaAberto = hoje;
   if (nome === "inicio") periodo = "dias";
+  limparParticulas();
   desenhar();
 }
 
@@ -412,14 +417,17 @@ const acoes = {
     atualizarData();
     diaAberto = diaNaTela;
     if (!c.podeEditar(diaAberto, hoje)) return desenhar();
+    const antes = { ...estado };
+    const altura = alturaNaTela(barraDoGrafico(diaAberto));
     estado.marcas = c.alternarMarca(estado.marcas, diaAberto, id, hoje, new Date().toISOString());
-    gravar();
+    gravar(); // recria a tela, por isso a altura foi lida antes
+    animarBarra(barraDoGrafico(diaAberto), altura, periodo === "dias" ? c.mudancaDoDia(antes, estado, diaAberto) : "");
   },
   dia({ n }) { diaAberto = c.somarDias(diaAberto, Number(n)); desenhar(); },
   "voltar-hoje"() { diaAberto = hoje; desenhar(); },
   "abrir-dia"({ dia }) { diaAberto = dia; modoLinha = "dia"; irPara("linha-do-tempo"); },
   modo({ valor }) { modoLinha = valor; desenhar(); },
-  periodo({ valor }) { periodo = valor; desenhar(); },
+  periodo({ valor }) { periodo = valor; limparParticulas(); desenhar(); },
   semana({ n }) { semanaAberta = c.somarDias(semanaAberta, 7 * n); desenhar(); },
   mes({ n }) {
     const [ano, mes] = mesAberto.split("-").map(Number);

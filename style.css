@@ -10,7 +10,7 @@
 --barra:calc(68px + max(16px,env(safe-area-inset-bottom,0px)))} /* altura da barra de baixo */
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
-body{margin:0;min-height:100dvh;background:var(--fundo);color:var(--texto);font:16px/1.35 Figtree,system-ui,sans-serif;overflow-x:clip}
+body{position:relative;margin:0;min-height:100dvh;background:var(--fundo);color:var(--texto);font:16px/1.35 Figtree,system-ui,sans-serif;overflow-x:clip}
 /* o botão + sobe 20px acima da barra, por isso a folga embaixo */
 main{max-width:680px;margin:auto;padding:calc(24px + env(safe-area-inset-top,0px)) 16px calc(var(--barra) + 44px);display:flex;flex-direction:column;gap:16px}
 h1,h2{font:700 40px/1 var(--titulos);margin:0;overflow-wrap:anywhere}
@@ -60,6 +60,9 @@ background:repeating-linear-gradient(var(--divisoria) 0 1px,transparent 1px calc
 .legenda{grid-column:2/-1;height:18px;display:flex;justify-content:space-between;color:var(--texto-fraco);font-size:13px}
 .legenda span:last-child{color:var(--destaque)}
 .coluna:focus-visible{outline-offset:-2px}
+/* Partículas do gráfico (animacao.js): por cima da página, do tamanho dela, sem rolar nem receber toques */
+#particulas{position:absolute;inset:0;overflow:hidden;overflow:clip;pointer-events:none}
+#particulas i{position:absolute;border-radius:50%}
 .atencao{background:var(--superficie);border-left:3px solid var(--destaque);border-radius:0 14px 14px 0;padding:14px;overflow-wrap:anywhere}
 .atencao b{display:block;color:var(--destaque)}
 /* listas */

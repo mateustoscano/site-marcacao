@@ -1,7 +1,7 @@
 // Tenta a internet primeiro (para pegar a versão nova); sem internet ou com ela lenta, usa a cópia guardada.
 const CACHE = "marcacao-1";
 const ESPERA = 3000; // milissegundos
-const ARQUIVOS = ["./", "style.css", "app.js", "calculos.js", "dados.js", "manifest.webmanifest", "icones/icone-180.png", "icones/icone-192.png", "icones/icone-512.png"];
+const ARQUIVOS = ["./", "style.css", "app.js", "animacao.js", "calculos.js", "dados.js", "manifest.webmanifest", "icones/icone-180.png", "icones/icone-192.png", "icones/icone-512.png"];
 // A página tem uma cópia só ("./"), mesmo se o endereço vier com "?texto" ou "index.html".
 const chave = (pedido) => (pedido.mode === "navigate" ? pedido.url.split(/[?#]/)[0].replace(/\/index\.html$/, "/") : pedido);
 self.addEventListener("install", (e) => e.waitUntil(caches.open(CACHE).then((x) => x.addAll(ARQUIVOS)).then(() => self.skipWaiting())));

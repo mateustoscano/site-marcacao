@@ -13,6 +13,7 @@ Feito com HTML, CSS e JavaScript puro, sem framework.
 | `calculos.js` | Regras: datas, porcentagem, sequência, planilha da semana e links |
 | `dados.js` | Onde os dados são salvos |
 | `app.js` | Telas e cliques |
+| `animacao.js` | Animação da barra do dia no gráfico do Início |
 | `sw.js` | Faz o app abrir sem internet |
 | `testes/` | Testes automáticos das regras |
 
@@ -38,6 +39,7 @@ O botão + abre a janela Nova meta em qualquer tela. Os links antigos continuam 
 - O que falta marcar hoje não conta como falha até o dia acabar. Por isso, na planilha, hoje fica em branco, e não com ✗.
 - O toque vale para o dia que estava na tela, mesmo que a data tenha virado.
 - Na Semana e no Mês, dia sem nenhuma marca fica em branco, mas conta na porcentagem.
+- Ao marcar ou desmarcar no Início, a barra do dia anima a partir da altura que estava na tela. Completar o dia solta mais partículas e um brilho. Durações, quantidades e cores ficam no topo de `animacao.js`. Com "Reduzir movimento" ligado, a barra muda direto.
 - "Precisa de atenção" só aparece com 7 dias ou mais com alguma marca.
 
 ## Próximos passos

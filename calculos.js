@@ -113,6 +113,16 @@ export function ultimosDias(estado, hoje, quantos = 7) {
   });
 }
 
+// O que aconteceu com o dia entre dois estados, para a animação do gráfico: "subiu", "desceu",
+// "completou" (a marca que fez todas as metas do dia ficarem cumpridas) ou "" se nada mudou.
+export function mudancaDoDia(antes, depois, dia) {
+  const [{ feitas: tinha }] = ultimosDias(antes, dia, 1);
+  const [{ feitas, total }] = ultimosDias(depois, dia, 1);
+  if (feitas === tinha) return "";
+  if (feitas < tinha) return "desceu";
+  return feitas === total ? "completou" : "subiu";
+}
+
 // Conta de cada uma das últimas semanas. São blocos de 7 dias, e o último termina hoje.
 // "porcento" é null na semana em que nenhuma meta valia.
 export function ultimasSemanas(estado, hoje, quantas = 12) {
