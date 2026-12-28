@@ -70,6 +70,87 @@ export function resumir(estado) {
   return { metas: estado.metas.length, dias: dias.length };
 }
 
+// Quantas metas foram cumpridas em cada um dos últimos dias. Hoje é o último da lista.
+export function ultimosDias(estado, hoje, quantos = 7) {
+  return Array.from({ length: quantos }, (_, i) => {
+    const dia = somarDias(hoje, i - quantos + 1);
+    const metas = metasDoDia(estado, dia);
+    return { dia, feitas: metas.filter((m) => estaMarcada(estado, dia, m.id)).length, total: metas.length };
+  });
+}
+
+// Os 7 dias da semana de "dia", de domingo a sábado.
+export function semanaDe(dia) {
+  const domingo = somarDias(dia, -paraData(dia).getDay());
+  return Array.from({ length: 7 }, (_, i) => somarDias(domingo, i));
+}
+
+// "cumprida", "não cumprida" ou "" (em branco): futuro, meta que não valia, hoje ainda não
+// marcada ou dia sem nenhuma marca, em que provavelmente o app nem foi aberto.
+export function situacao(estado, dia, id, hoje) {
+  if (estaMarcada(estado, dia, id)) return "cumprida";
+  const metas = metasDoDia(estado, dia);
+  const valia = metas.some((m) => m.id === id);
+  const temMarca = metas.some((m) => estaMarcada(estado, dia, m.id));
+  return valia && temMarca && dia < hoje ? "não cumprida" : "";
+}
+
+// Semana de "dia" em linhas (metas) e colunas (dias), com os totais.
+export function planilha(estado, dia, hoje) {
+  const dias = semanaDe(dia);
+  const linhas = estado.metas
+    .filter((meta) => dias.some((d) => metasDoDia(estado, d).includes(meta)))
+    .map((meta) => {
+      const celulas = dias.map((d) => situacao(estado, d, meta.id, hoje));
+      return { meta, celulas, total: celulas.filter((s) => s === "cumprida").length };
+    });
+  const totais = dias.map((_, i) => linhas.filter((l) => l.celulas[i] === "cumprida").length);
+  return { dias, linhas, totais, total: totais.reduce((a, b) => a + b, 0) };
+}
+
+// Números do eixo Y, de cima para baixo. O passo divide o maior número, para as linhas
+// ficarem na mesma distância, e nunca passa de 5 intervalos. Ex.: 6 vira 6, 4, 2, 0.
+export function marcasDoEixo(maior) {
+  const topo = Math.max(maior, 1);
+  let passo = 1;
+  while (topo % passo || topo / passo > 5) passo++;
+  return Array.from({ length: topo / passo + 1 }, (_, i) => topo - i * passo);
+}
+
+export const metasAtivas = (estado) => estado.metas.filter((m) => m.periodos.some((p) => !p.ate));
+
+// A meta ativa com a menor porcentagem em 30 dias, ou null se ainda há poucos
+// registros (menos de 7 dias com alguma marca) ou se todas estão em 100%.
+export function precisaDeAtencao(estado, hoje) {
+  if (resumir(estado).dias < 7) return null;
+  const inicio = somarDias(hoje, -29);
+  const [pior] = metasAtivas(estado)
+    .map((meta) => ({ meta, porcento: contar(estado, inicio, hoje, hoje, meta.id).porcento }))
+    .filter((m) => m.porcento !== null && m.porcento < 100)
+    .sort((a, b) => a.porcento - b.porcento);
+  return pior ?? null;
+}
+
+// Tela de cada link. Os três últimos são da versão antiga, e "modo" é a aba da Linha do tempo.
+const LINKS = new Map([
+  ["#inicio", { tela: "inicio" }],
+  ["#linha-do-tempo", { tela: "linha-do-tempo" }],
+  ["#metas", { tela: "metas" }],
+  ["#ajustes", { tela: "ajustes" }],
+  ["#hoje", { tela: "linha-do-tempo", modo: "dia" }],
+  ["#mes", { tela: "linha-do-tempo", modo: "mes" }],
+  ["#evolucao", { tela: "inicio" }],
+]);
+export const linkDaMeta = (id) => `#meta/${encodeURIComponent(id)}`;
+
+export function telaDoLink(link) {
+  if (link.startsWith("#meta/")) {
+    try { return { tela: "meta", id: decodeURIComponent(link.slice(6)) }; }
+    catch { return LINKS.get("#metas"); }
+  }
+  return LINKS.get(link) ?? LINKS.get("#inicio");
+}
+
 // Dias seguidos cumprindo uma meta, contando de hoje para trás.
 export function sequenciaAtual(estado, id, hoje) {
   let dia = estaMarcada(estado, hoje, id) ? hoje : somarDias(hoje, -1);

@@ -5,19 +5,27 @@ import * as dados from "./dados.js";
 const $ = (seletor) => document.querySelector(seletor);
 const tela = $("#tela");
 const editor = $("#editor");
-const SUGESTOES = ["Estudar 1 hora", "Treinar", "Dormir antes da meia-noite", "Ler 10 páginas"];
-const CERTO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13l6 6L21 4"/></svg>';
+const janelaNova = $("#nova");
+const CERTO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 13l5 5L20 6"/></svg>';
+const SETA_ANTES = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>';
+const SETA_DEPOIS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';
+const SEMANA = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
 const ERRADO = '<svg class="x" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>';
 
 let { estado, problema } = dados.carregar(); // problema: os dados salvos não puderam ser lidos
 let exemplo = false;
 let hoje = c.paraTexto(new Date());
-let diaAberto = hoje;
-let mesAberto = hoje.slice(0, 7);
+let diaAberto = hoje; // dia das metas que estão na tela, no Início e na aba Dia
+let telaAtual = "inicio";
+let modoLinha = "semana"; // aba da Linha do tempo: "dia", "semana" ou "mes"
+let semanaAberta = hoje; // qualquer dia da semana que está na tela
+let metaAberta = ""; // id da meta no Detalhe
+let verArquivadas = false;
+let mesAberto = hoje.slice(0, 7); // usado no Mês e no Detalhe
 let filtro = ""; // id da meta escolhida na tela Mês; vazio = todas
-let editando = null;
 let recado = "";
-let backup = { texto: "", novo: null, aviso: "" }; // texto colado e, enquanto espera a confirmação, os dados dele
+// Restauração: formulário aberto, texto colado e, enquanto espera a confirmação, os dados dele.
+let backup = { aberto: false, texto: "", novo: null, aviso: "" };
 
 // Todo texto digitado passa por aqui antes de virar HTML (evita ataque XSS:
 // alguém escrever código no nome da meta e o navegador executar).
@@ -28,133 +36,226 @@ const tamanho = (dadosContados) => {
   const { metas, dias } = c.resumir(dadosContados);
   return `${metas} ${metas === 1 ? "meta" : "metas"} e ${dias} ${dias === 1 ? "dia marcado" : "dias marcados"}`;
 };
-const ativas = () => estado.metas.filter((m) => m.periodos.some((p) => !p.ate));
+const ativas = () => c.metasAtivas(estado);
+const nomeDoDia = (dia) => ({ [hoje]: "Hoje", [c.somarDias(hoje, -1)]: "Ontem", [c.somarDias(hoje, -2)]: "Anteontem" })[dia];
 
 function gravar(mensagem = "") {
   recado = mensagem;
-  if (!exemplo && !dados.salvar(estado)) recado = "Não consegui salvar neste aparelho. Copie o backup em Metas antes de fechar.";
+  if (!exemplo && !dados.salvar(estado)) recado = "Não consegui salvar neste aparelho. Copie o backup em Ajustes antes de fechar.";
   desenhar();
 }
 
 // ---------- Telas ----------
+function convite() {
+  return `
+    <h1>O que você quer cumprir todo dia?</h1>
+    <p>Crie sua primeira meta e marque só quando cumprir de verdade.</p>
+    <button class="cheio largo" data-acao="nova">Criar a primeira meta</button>
+    <button class="largo" data-acao="exemplo">Ver com dados de exemplo</button>`;
+}
+
+function telaInicio() {
+  if (!estado.metas.length) return convite();
+  const dias = c.ultimosDias(estado, hoje);
+  const soma = (campo) => dias.reduce((total, d) => total + d[campo], 0);
+  const metas = c.metasDoDia(estado, diaAberto);
+  const feitas = metas.filter((m) => c.estaMarcada(estado, diaAberto, m.id)).length;
+  const atencao = c.precisaDeAtencao(estado, hoje);
+  const nome = nomeDoDia(diaAberto)?.toLowerCase() ?? formatar(diaAberto, { day: "numeric", month: "long" });
+  return `
+    <div class="resumo">
+      <div><h1>Sua evolução</h1><p class="dica">Metas cumpridas nos últimos 7 dias</p></div>
+      <div><b>${soma("feitas")}</b><span class="dica">de ${soma("total")}</span></div>
+    </div>
+    ${grafico(dias)}
+    <div class="titulo"><h2>Metas de ${nome}</h2>${metas.length ? `<b>${feitas} de ${metas.length}</b>` : ""}</div>
+    ${metas.length ? listaDoDia(metas) : `<p>Nenhuma meta ativa.</p><button class="cheio largo" data-acao="nova">Criar meta</button>`}
+    ${diaAberto === hoje ? "" : `<button class="largo" data-acao="voltar-hoje">Voltar para hoje</button>`}
+    ${atencao ? `<p class="atencao"><b>Precisa de atenção</b> ${seguro(atencao.meta.nome)}: ${atencao.porcento}% nos últimos 30 dias.</p>` : ""}`;
+}
+
+function grafico(dias) {
+  const marcas = c.marcasDoEixo(Math.max(...dias.map((d) => d.total)));
+  return `
+    <div class="grafico" style="--intervalos:${marcas.length - 1}">
+      <div class="eixo" aria-hidden="true">${marcas.map((n) => `<span>${n}</span>`).join("")}</div>
+      ${dias.map(({ dia, feitas, total }) => `<button class="coluna" data-acao="abrir-dia" data-dia="${dia}" aria-label="${formatar(dia, { weekday: "long", day: "numeric", month: "long" })}: ${feitas} de ${total} cumpridas">
+        <span class="area"><i style="height:${(feitas / marcas[0]) * 100}%"></i></span>${dia === hoje ? "hoje" : diaDaSemana(dia)}</button>`).join("")}
+    </div>`;
+}
+
+const diaDaSemana = (dia) => SEMANA[c.paraData(dia).getDay()];
+
+// Metas marcáveis do dia que está na tela (diaAberto).
+function listaDoDia(metas) {
+  const editavel = c.podeEditar(diaAberto, hoje);
+  return `<ul class="lista">${metas.map((m) => {
+    const marca = estado.marcas[diaAberto]?.[m.id];
+    return `<li><button class="meta" id="meta-${seguro(m.id)}" data-acao="marcar" data-id="${seguro(m.id)}" aria-pressed="${Boolean(marca)}" ${editavel ? "" : "disabled"}>
+      <span class="caixa">${CERTO}</span><span>${seguro(m.nome)}</span><small>${marca?.depois ? "marcada depois" : ""}</small></button></li>`;
+  }).join("")}</ul>
+  ${editavel ? "" : `<p class="dica">Só dá para corrigir até ${c.DIAS_PARA_CORRIGIR} dias atrás.</p>`}`;
+}
+
+// Título com setas, usado no Dia, na Semana, no Mês e no Detalhe.
+const topo = (acao, [antes, depois], titulo, detalhe, noFim) => `
+  <div class="topo">
+    <button id="${acao}-antes" data-acao="${acao}" data-n="-1" aria-label="${antes}">${SETA_ANTES}</button>
+    <div><h2>${titulo}</h2><p class="dica">${detalhe}</p></div>
+    <button id="${acao}-depois" data-acao="${acao}" data-n="1" aria-label="${depois}" ${noFim ? "disabled" : ""}>${SETA_DEPOIS}</button>
+  </div>`;
+
+const cumprido = (conta, vazio) => (conta.porcento === null ? vazio : `${conta.porcento}% cumprido, ${conta.feitas} de ${conta.total}`);
+
+function telaLinhaDoTempo() {
+  if (!estado.metas.length) return convite();
+  const modos = { dia: ["Dia", telaDia], semana: ["Semana", telaSemana], mes: ["Mês", telaMes] };
+  return `
+    <h1>Linha do tempo</h1>
+    <div class="seletor" role="group" aria-label="Período">${Object.entries(modos).map(([modo, [nome]]) => `<button id="modo-${modo}" data-acao="modo" data-modo="${modo}" aria-pressed="${modo === modoLinha}">${nome}</button>`).join("")}</div>
+    ${modos[modoLinha][1]()}`;
+}
+
 function telaDia() {
   const metas = c.metasDoDia(estado, diaAberto);
   const feitas = metas.filter((m) => c.estaMarcada(estado, diaAberto, m.id)).length;
-  const editavel = c.podeEditar(diaAberto, hoje);
-  const nomes = { [hoje]: "Hoje", [c.somarDias(hoje, -1)]: "Ontem", [c.somarDias(hoje, -2)]: "Anteontem" };
-  const semana = maiuscula(formatar(diaAberto, { weekday: "long" }));
-
-  if (!estado.metas.length) return `
-    <h1>O que você quer cumprir todo dia?</h1>
-    <p>Crie suas metas e marque só quando cumprir de verdade. Meta de 7 horas e fez 5? Não marca.</p>
-    ${formularioNova()}
-    <div class="opcoes">${SUGESTOES.map((s) => `<button data-acao="sugestao" data-nome="${s}">${s}</button>`).join("")}</div>
-    <h2>Quer ver como fica com o tempo?</h2>
-    <button data-acao="exemplo">Abrir com dados de exemplo</button>`;
-
+  const nome = nomeDoDia(diaAberto);
+  const data = formatar(diaAberto, { weekday: nome ? "long" : undefined, day: "numeric", month: "long" });
   return `
-    <div class="topo">
-      <button data-acao="dia" data-n="-1" aria-label="Dia anterior">‹</button>
-      <div><h1>${nomes[diaAberto] ?? semana}</h1><span>${formatar(diaAberto, { weekday: nomes[diaAberto] ? "long" : undefined, day: "numeric", month: "long" })}</span></div>
-      <button data-acao="dia" data-n="1" aria-label="Próximo dia" ${diaAberto >= hoje ? "disabled" : ""}>›</button>
-    </div>
-    ${metas.length ? `<div class="placar"><b>${feitas}</b> de ${metas.length} cumpridas</div>
-    <ul class="lista">${metas.map((m) => {
-      const marca = estado.marcas[diaAberto]?.[m.id];
-      return `<li><button class="meta" id="meta-${seguro(m.id)}" data-acao="marcar" data-id="${seguro(m.id)}" aria-pressed="${Boolean(marca)}" ${editavel ? "" : "disabled"}>
-        <span class="caixa">${CERTO}</span><span>${seguro(m.nome)}</span><small>${marca?.depois ? "marcada depois" : ""}</small></button></li>`;
-    }).join("")}</ul>` : `<p>Nenhuma meta valia neste dia.</p>`}
-    ${editavel ? "" : `<p class="dica">Só dá para corrigir até ${c.DIAS_PARA_CORRIGIR} dias atrás.</p>`}
-    ${diaAberto === hoje ? "" : `<p><button data-acao="voltar-hoje">Voltar para hoje</button></p>`}`;
+    ${topo("dia", ["Dia anterior", "Próximo dia"], nome ?? maiuscula(formatar(diaAberto, { weekday: "long" })), data, diaAberto >= hoje)}
+    ${metas.length ? `<div class="titulo"><span>Metas cumpridas</span><b>${feitas} de ${metas.length}</b></div>${listaDoDia(metas)}` : `<p>Nenhuma meta valia neste dia.</p>`}
+    ${diaAberto === hoje ? "" : `<button class="largo" data-acao="voltar-hoje">Voltar para hoje</button>`}`;
 }
 
-function telaMes() {
+function telaSemana() {
+  const { dias, linhas, totais, total } = c.planilha(estado, semanaAberta, hoje);
+  const [primeiro, ultimo] = [dias[0], dias[6]];
+  const mesmoMes = primeiro.slice(0, 7) === ultimo.slice(0, 7);
+  const curto = (dia) => `${Number(dia.slice(8))} de ${formatar(dia, { month: "short" }).replace(".", "")}`;
+  const titulo = mesmoMes ? `${Number(primeiro.slice(8))} a ${formatar(ultimo, { day: "numeric", month: "long" })}` : `${curto(primeiro)} a ${curto(ultimo)}`;
+  const desenhos = { "cumprida": CERTO, "não cumprida": ERRADO };
+  // A coluna inteira abre o dia. O botão do cabeçalho serve para o teclado e o leitor de tela.
+  const abre = (dia) => (dia > hoje ? "" : `data-acao="abrir-dia" data-dia="${dia}"`);
+  const cabecalho = (dia, i) => {
+    const texto = `${SEMANA[i]}<br>${Number(dia.slice(8))}`;
+    return `<th scope="col" ${dia === hoje ? 'class="hoje"' : ""}>${dia > hoje ? texto : `<button ${abre(dia)} aria-label="Abrir ${formatar(dia, { weekday: "long", day: "numeric", month: "long" })}">${texto}</button>`}</th>`;
+  };
+  return `
+    ${topo("semana", ["Semana anterior", "Próxima semana"], titulo, cumprido(c.contar(estado, primeiro, ultimo, hoje), "Sem registros nesta semana"), ultimo >= hoje)}
+    ${linhas.length ? `<table class="planilha">
+      <thead><tr><th scope="col">Meta</th>${dias.map(cabecalho).join("")}<th scope="col">Total</th></tr></thead>
+      <tbody>${linhas.map((l) => `<tr><th scope="row">${seguro(l.meta.nome)}</th>${l.celulas.map((s, i) => `<td ${abre(dias[i])}>${s ? `<span role="img" aria-label="${s}">${desenhos[s]}</span>` : ""}</td>`).join("")}<td>${l.total}</td></tr>`).join("")}</tbody>
+      <tfoot><tr><th scope="row">Total do dia</th>${totais.map((n, i) => `<td ${abre(dias[i])}>${dias[i] > hoje ? "" : n}</td>`).join("")}<td>${total}</td></tr></tfoot>
+    </table>
+    <p class="dica">Toque em um dia para abrir e corrigir. Em branco: dia sem nenhuma marca ou meta que não valia.</p>` : `<p>Nenhuma meta valia nesta semana.</p>`}`;
+}
+
+// Dados do mês aberto, para o Mês e o Detalhe.
+function mesNaTela(id = null) {
   const [ano, mes] = mesAberto.split("-").map(Number);
-  const primeiro = new Date(ano, mes - 1, 1, 12);
   const quantos = new Date(ano, mes, 0).getDate();
+  const dias = Array.from({ length: quantos }, (_, i) => `${mesAberto}-${String(i + 1).padStart(2, "0")}`);
+  const nome = formatar(dias[0], { month: "long" });
+  return {
+    dias,
+    nome,
+    titulo: maiuscula(nome) + (mesAberto.slice(0, 4) === hoje.slice(0, 4) ? "" : ` de ${ano}`),
+    inicio: SEMANA.map((d) => `<span>${d}</span>`).join("") + "<span></span>".repeat(c.paraData(dias[0]).getDay()),
+    conta: c.contar(estado, dias[0], dias.at(-1), hoje, id),
+    noFim: mesAberto >= hoje.slice(0, 7),
+  };
+}
+const SETAS_MES = ["Mês anterior", "Próximo mês"];
+
+function telaMes() {
   if (!estado.metas.some((m) => m.id === filtro)) filtro = "";
-  const celulas = Array.from({ length: quantos }, (_, i) => {
-    const dia = `${mesAberto}-${String(i + 1).padStart(2, "0")}`;
+  const { dias, titulo, inicio, conta, noFim } = mesNaTela(filtro || null);
+  const celulas = dias.map((dia, i) => {
     const metas = c.metasDoDia(estado, dia);
     const feitas = metas.filter((m) => c.estaMarcada(estado, dia, m.id)).length;
     let desenho = "", descricao = `${feitas} de ${metas.length} cumpridas`, nivel = metas.length ? (feitas / metas.length) * 100 : 0;
     if (filtro) {
+      const s = c.situacao(estado, dia, filtro, hoje);
       nivel = 0;
-      const feita = c.estaMarcada(estado, dia, filtro);
-      const valia = metas.some((m) => m.id === filtro);
-      descricao = feita ? "cumprida" : valia ? "não marcada" : "não valia";
-      // Dia sem nenhuma marcação fica em branco: provavelmente o app nem foi aberto.
-      if (feita) desenho = CERTO;
-      else if (valia && feitas && dia < hoje) desenho = ERRADO;
+      desenho = { "cumprida": CERTO, "não cumprida": ERRADO }[s] ?? "";
+      descricao = s || "em branco";
     }
     return `<button class="dia ${dia === hoje ? "hoje" : ""} ${filtro ? "marca" : ""}" style="--p:${nivel}%" data-acao="abrir-dia" data-dia="${dia}" ${dia > hoje ? "disabled" : ""} aria-label="${formatar(dia, { day: "numeric", month: "long" })}: ${descricao}">${i + 1}${desenho}</button>`;
   }).join("");
-  const conta = c.contar(estado, `${mesAberto}-01`, `${mesAberto}-${quantos}`, hoje, filtro || null);
   return `
-    <div class="topo">
-      <button data-acao="mes" data-n="-1" aria-label="Mês anterior">‹</button>
-      <div><h1>${maiuscula(primeiro.toLocaleDateString("pt-BR", { month: "long" }))}</h1><span>${ano}</span></div>
-      <button data-acao="mes" data-n="1" aria-label="Próximo mês" ${mesAberto >= hoje.slice(0, 7) ? "disabled" : ""}>›</button>
-    </div>
-    <h2>${conta.porcento === null ? "Sem registros neste mês" : `${conta.porcento}% cumprido (${conta.feitas} de ${conta.total})`}</h2>
-    <label for="filtro">Mostrar</label>
-    <select id="filtro"><option value="">Todas as metas</option>${estado.metas.map((m) => `<option value="${seguro(m.id)}" ${m.id === filtro ? "selected" : ""}>${seguro(m.nome)}</option>`).join("")}</select>
-    <div class="semana">${["dom", "seg", "ter", "qua", "qui", "sex", "sáb"].map((d) => `<span>${d}</span>`).join("")}${"<span></span>".repeat(primeiro.getDay())}${celulas}</div>
-    <p class="dica">${filtro ? "Em branco: dia sem nenhuma marcação." : "Quanto mais cheio o quadrado, mais metas cumpridas."} Toque em um dia para abrir.</p>`;
+    ${topo("mes", SETAS_MES, titulo, cumprido(conta, "Sem registros neste mês"), noFim)}
+    <div class="campo"><label for="filtro">Mostrar</label>
+    <select id="filtro"><option value="">Todas as metas</option>${estado.metas.map((m) => `<option value="${seguro(m.id)}" ${m.id === filtro ? "selected" : ""}>${seguro(m.nome)}</option>`).join("")}</select></div>
+    <div class="mes">${inicio}${celulas}</div>
+    <p class="dica">${filtro ? "Em branco: dia sem nenhuma marca ou em que a meta não valia." : "Quanto mais cheio o quadrado, mais metas cumpridas."} Toque em um dia para abrir.</p>`;
 }
 
-function telaEvolucao() {
-  if (!Object.keys(estado.marcas).length) return `<h1>Evolução</h1><p>Seus gráficos aparecem aqui depois da primeira marcação.</p><p><button data-acao="exemplo">Ver com dados de exemplo</button></p>`;
-  const inicio = c.somarDias(hoje, -29);
-  const agora = c.contar(estado, inicio, hoje, hoje);
-  const antes = c.contar(estado, c.somarDias(hoje, -59), c.somarDias(hoje, -30), hoje);
-  const total = Object.values(estado.marcas).reduce((soma, dia) => soma + Object.keys(dia).length, 0);
-  const diferenca = antes.total && agora.total ? agora.porcento - antes.porcento : null;
-  const semanas = Array.from({ length: 12 }, (_, i) => {
-    const fim = c.somarDias(hoje, -7 * (11 - i));
-    return { fim, ...c.contar(estado, c.somarDias(fim, -6), fim, hoje) };
-  });
-  const porMeta = ativas()
-    .map((m) => ({ ...m, ...c.contar(estado, inicio, hoje, hoje, m.id), seguidos: c.sequenciaAtual(estado, m.id, hoje) }))
-    .sort((a, b) => (b.porcento ?? -1) - (a.porcento ?? -1));
-  return `
-    <h1>Evolução</h1>
-    <div class="numeros">
-      <div><b>${agora.porcento ?? 0}%</b>cumprido em 30 dias</div>
-      <div><b>${diferenca === null ? "–" : (diferenca > 0 ? "+" : "") + diferenca}</b>${diferenca === null ? "sem 30 dias anteriores" : "pontos contra os 30 dias anteriores"}</div>
-      <div><b>${total}</b>metas cumpridas no total</div>
-    </div>
-    <h2>Porcentagem cumprida por semana</h2>
-    <div class="barras">${semanas.map((s) => `<div>${s.porcento === null ? "" : `${s.porcento}<i style="height:${s.porcento * 0.85}%"></i>`}</div>`).join("")}</div>
-    <div class="eixo"><span>até ${formatar(semanas[0].fim, { day: "numeric", month: "short" })}</span><span>últimos 7 dias</span></div>
-    <h2>Cada meta nos últimos 30 dias</h2>
-    ${porMeta.map((m) => `<div class="linha"><p><span>${seguro(m.nome)}</span><b>${m.porcento === null ? "–" : m.porcento + "%"}</b></p><div class="trilho"><i style="width:${m.porcento ?? 0}%"></i></div><span class="dica">${m.seguidos === 1 ? "1 dia seguido" : `${m.seguidos} dias seguidos`}</span></div>`).join("")}
-    <p class="dica">Dia que você esqueceu de marcar conta como não cumprido. Hoje só conta o que já foi marcado.</p>`;
-}
-
-function formularioNova() {
-  return `<form class="nova" id="form-nova" autocomplete="off"><input id="nome-nova" maxlength="60" required placeholder="Ex.: Estudar 7 horas" aria-label="Nome da nova meta"><button class="cheio">Criar</button></form>`;
-}
+const seguidos = (dias) => (dias === 1 ? "dia seguido" : "dias seguidos");
 
 function telaMetas() {
+  if (!estado.metas.length) return convite();
   const lista = ativas();
   const arquivadas = estado.metas.filter((m) => !lista.includes(m));
+  const linha = (m, detalhe, numero) => `<li><a class="item" href="${seguro(c.linkDaMeta(m.id))}"><span>${seguro(m.nome)}<small>${detalhe}</small></span>${numero}</a></li>`;
   return `
-    <h1>Metas</h1>
-    <p>${lista.length} de ${c.MAX_METAS} metas ativas</p>
-    ${lista.length < c.MAX_METAS ? formularioNova() : `<p class="dica">Limite atingido. Arquive uma para criar outra.</p>`}
-    <ul class="lista">${lista.map((m) => `<li class="item"><span>${seguro(m.nome)}</span><button data-acao="editar" data-id="${seguro(m.id)}">Editar</button></li>`).join("")}</ul>
-    ${arquivadas.length ? `<h2>Arquivadas</h2><ul class="lista">${arquivadas.map((m) => `<li class="item"><span>${seguro(m.nome)}</span><button data-acao="reativar" data-id="${seguro(m.id)}" ${lista.length >= c.MAX_METAS ? "disabled" : ""}>Reativar</button></li>`).join("")}</ul>` : ""}
-    ${exemplo ? "" : `<h2>Backup</h2>${backup.novo ? confirmacaoBackup() : areaBackup()}${problema ? "" : areaIlegivel()}`}`;
+    <div><h1>Metas</h1><p class="dica">${lista.length} de ${c.MAX_METAS} ativas. Porcentagem dos últimos 30 dias.</p></div>
+    ${lista.length ? `<ul class="lista">${lista.map((m) => {
+      const dias = c.sequenciaAtual(estado, m.id, hoje);
+      const { porcento } = c.contar(estado, c.somarDias(hoje, -29), hoje, hoje, m.id);
+      return linha(m, dias ? `${dias} ${seguidos(dias)}` : "Sem sequência agora", `<b>${porcento === null ? "–" : `${porcento}%`}</b>`);
+    }).join("")}</ul>` : `<p>Nenhuma meta ativa.</p>`}
+    ${arquivadas.length ? `<div class="titulo"><b>Arquivadas</b><button id="ver-arquivadas" class="texto" data-acao="arquivadas" aria-expanded="${verArquivadas}">${verArquivadas ? "Ocultar" : `Ver ${arquivadas.length}`}</button></div>
+    ${verArquivadas ? `<ul class="lista">${arquivadas.map((m) => linha(m, "Arquivada", "")).join("")}</ul>` : ""}` : ""}`;
+}
+
+const metaDoDetalhe = () => estado.metas.find((m) => m.id === metaAberta);
+
+function telaDetalhe() {
+  const meta = metaDoDetalhe();
+  const ativa = ativas().includes(meta);
+  const cheio = ativas().length >= c.MAX_METAS;
+  const { dias, nome, titulo, inicio, conta, noFim } = mesNaTela(meta.id);
+  const sequencia = c.sequenciaAtual(estado, meta.id, hoje);
+  const quadros = [
+    [sequencia, seguidos(sequencia)],
+    // Mateus: o quadro da melhor sequência entra aqui, depois de criar melhorSequencia em calculos.js:
+    // [c.melhorSequencia(estado, meta.id), "melhor sequência"],
+    [conta.porcento === null ? "–" : `${conta.porcento}%`, `em ${nome}`],
+  ];
+  // Diferente da planilha, aqui o dia sem nenhuma marca fica cinza, porque conta na porcentagem.
+  const celulas = dias.map((dia, i) => {
+    const feita = c.estaMarcada(estado, dia, meta.id);
+    const falhou = !feita && dia < hoje && c.metasDoDia(estado, dia).includes(meta);
+    return `<span role="img" class="${feita ? "feita" : falhou ? "falhou" : ""} ${dia === hoje ? "hoje" : ""}" aria-label="${formatar(dia, { day: "numeric", month: "long" })}: ${feita ? "cumprida" : falhou ? "não cumprida" : "em branco"}">${i + 1}</span>`;
+  }).join("");
+  return `
+    <a class="voltar" href="#metas">${SETA_ANTES}Metas</a>
+    <div><h1>${seguro(meta.nome)}</h1>${ativa ? "" : `<p class="dica">Arquivada. O histórico continua guardado.</p>`}</div>
+    <div class="quadros">${quadros.map(([numero, texto]) => `<div><b>${numero}</b><span class="dica">${texto}</span></div>`).join("")}</div>
+    ${topo("mes", SETAS_MES, titulo, conta.total ? `${conta.feitas} de ${conta.total} ${conta.total === 1 ? "dia" : "dias"}` : "Sem registros neste mês", noFim)}
+    <div class="calendario">${inicio}${celulas}</div>
+    <div class="dupla"><button id="editar-meta" data-acao="editar">Editar nome</button>${ativa ? `<button data-acao="arquivar">Arquivar</button>` : `<button data-acao="reativar" ${cheio ? "disabled" : ""}>Reativar</button>`}</div>
+    ${!ativa && cheio ? `<p class="dica">Para reativar, arquive outra: o limite é de ${c.MAX_METAS} metas ativas.</p>` : ""}
+    <button id="excluir" class="perigo largo" data-acao="excluir">Excluir com todo o histórico</button>`;
+}
+
+function telaAjustes() {
+  if (exemplo) return `<h1>Ajustes</h1><p>Saia do exemplo para ver o backup dos seus dados.</p>`;
+  return `
+    <h1>Ajustes</h1>
+    <section class="cartao"><h2>Backup</h2>${backup.novo ? confirmacaoBackup() : areaBackup()}</section>
+    ${dados.copiaAnterior() && !backup.novo ? `<section class="cartao"><h2>Desfazer</h2><p class="dica">Volta para os dados de antes da última troca. Os atuais ficam guardados no lugar deles.</p><button id="desfazer-backup" class="largo" data-acao="desfazer-backup">Desfazer a última troca</button></section>` : ""}
+    <section class="cartao"><h2>Dados de exemplo</h2><p class="dica">Mostra o app cheio, sem mexer nos seus dados.</p><button class="largo" data-acao="exemplo">Abrir exemplo</button></section>
+    ${problema ? "" : areaIlegivel()}`;
 }
 
 function areaBackup() {
   return `
-    <p>Por enquanto seus dados ficam só neste aparelho. Copie o backup de vez em quando e cole em um lugar seguro, como o app Notas.</p>
-    <button data-acao="copiar">Copiar backup</button>
-    <form id="form-backup"><p><label for="texto-backup">Restaurar um backup</label></p><textarea id="texto-backup" required placeholder="Cole aqui o texto copiado">${seguro(backup.texto)}</textarea><button id="enviar-backup" class="perigo">Substituir meus dados pelo backup</button></form>
-    ${avisoBackup()}
-    ${dados.copiaAnterior() ? `<p class="dica">Os dados de antes da última troca estão guardados. Desfazer coloca eles de volta e guarda os atuais no lugar.</p><button id="desfazer-backup" data-acao="desfazer-backup">Desfazer a última troca</button>` : ""}`;
+    <p class="dica">Seus dados ficam só neste aparelho. Guarde uma cópia no app Notas.</p>
+    <button id="copiar-backup" class="cheio largo" data-acao="copiar">Copiar backup</button>
+    ${backup.aberto ? `<form id="form-backup"><label for="texto-backup">Restaurar um backup</label><textarea id="texto-backup" required placeholder="Cole aqui o texto copiado">${seguro(backup.texto)}</textarea><button id="enviar-backup" class="perigo largo">Substituir meus dados pelo backup</button></form>`
+      : `<button id="abrir-restaurar" class="largo" data-acao="abrir-restaurar">Restaurar um backup</button>`}
+    ${avisoBackup()}`;
 }
 
 function confirmacaoBackup() {
@@ -164,12 +265,12 @@ function confirmacaoBackup() {
     <p>Os dados atuais ficam guardados neste aparelho, para você poder desfazer.</p>
     ${anterior ? `<p>Só a última cópia fica guardada. A da troca anterior, com ${tamanho(anterior)}, será apagada.</p>` : ""}
     ${avisoBackup()}
-    <div class="opcoes"><button id="cancelar-backup" data-acao="cancelar-backup">Cancelar</button><button id="confirmar-backup" data-acao="confirmar-backup" class="perigo">Substituir</button></div>`;
+    <div class="dupla"><button id="cancelar-backup" data-acao="cancelar-backup">Cancelar</button><button id="confirmar-backup" data-acao="confirmar-backup" class="perigo">Substituir</button></div>`;
 }
 
 const avisoBackup = () => (backup.aviso ? `<p role="status"><b>${seguro(backup.aviso)}</b></p>` : "");
 
-// Aparece no topo de todas as telas quando a leitura falha e, depois, continua no fim de Metas.
+// Aparece no topo de todas as telas quando a leitura falha e, depois, continua no fim de Ajustes.
 function areaIlegivel() {
   const originais = dados.ilegiveis();
   if (!originais.length) return "";
@@ -177,32 +278,61 @@ function areaIlegivel() {
     "guardado": "O conteúdo original está guardado neste aparelho e não será alterado.",
     "sem cópia": "Falta espaço para guardar uma cópia do original. Para não apagar ele, o app não vai salvar nada novo. Copie o conteúdo e cole em um lugar seguro.",
   };
-  return `
+  return `<section class="cartao">
     <h2>${problema ? "Não consegui ler seus dados salvos" : "Dados que não consegui ler"}</h2>
     <p>${textos[problema ?? "guardado"]}</p>
-    ${originais.map((_, i) => `<p><button id="copiar-original-${i}" data-acao="copiar-original" data-n="${i}">Copiar conteúdo original${originais.length > 1 ? ` ${i + 1}` : ""}</button></p><textarea id="original-${i}" aria-label="Conteúdo original" readonly hidden></textarea>`).join("")}`;
+    ${originais.map((_, i) => `<button id="copiar-original-${i}" class="largo" data-acao="copiar-original" data-n="${i}">Copiar conteúdo original${originais.length > 1 ? ` ${i + 1}` : ""}</button><textarea id="original-${i}" aria-label="Conteúdo original" readonly hidden></textarea>`).join("")}
+  </section>`;
 }
 
-const telas = { hoje: telaDia, mes: telaMes, evolucao: telaEvolucao, metas: telaMetas };
+const telas = { inicio: telaInicio, "linha-do-tempo": telaLinhaDoTempo, metas: telaMetas, meta: telaDetalhe, ajustes: telaAjustes };
 
 function desenhar() {
-  const nome = telas[location.hash.slice(1)] ? location.hash.slice(1) : "hoje";
+  if (telaAtual === "meta" && !metaDoDetalhe()) telaAtual = "metas"; // meta excluída ou link antigo
   const foco = document.activeElement?.id;
-  tela.innerHTML = (recado ? `<p role="status"><b>${seguro(recado)}</b></p>` : "") + (problema && !exemplo ? areaIlegivel() : "") + telas[nome]();
+  tela.innerHTML = (recado ? `<p role="status"><b>${seguro(recado)}</b></p>` : "") + (problema && !exemplo ? areaIlegivel() : "") + telas[telaAtual]();
   recado = "";
   backup.aviso = "";
   $("#aviso-exemplo").hidden = !exemplo;
-  document.querySelectorAll("nav a").forEach((a) => (a.hash === `#${nome}` ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
+  const aba = telaAtual === "meta" ? "metas" : telaAtual;
+  document.querySelectorAll("nav a").forEach((a) => (a.hash === `#${aba}` ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current")));
   if (foco) document.getElementById(foco)?.focus({ preventScroll: true });
 }
 
+// Lê o endereço e escolhe a tela. O Início sempre abre em hoje.
+function abrirLink() {
+  const { tela: nome, modo, id } = c.telaDoLink(location.hash);
+  telaAtual = nome;
+  if (id) { metaAberta = id; mesAberto = hoje.slice(0, 7); }
+  if (modo) modoLinha = modo;
+  if (nome === "inicio" || modo === "dia") diaAberto = hoje;
+  desenhar();
+}
+
+function irPara(nome) {
+  if (location.hash !== `#${nome}`) return void (location.hash = nome);
+  abrirLink();
+  scrollTo(0, 0);
+}
+
 // ---------- Ações ----------
+const textoLimite = `Você já tem ${c.MAX_METAS} metas ativas, que é o limite. Para criar outra, arquive uma: o histórico dela continua guardado.`;
+
+// Devolve o motivo se não der para criar.
 function criarMeta(texto) {
   const nome = texto.trim();
-  if (!nome || ativas().length >= c.MAX_METAS) return;
-  if (ativas().some((m) => m.nome.toLowerCase() === nome.toLowerCase())) return gravar("Essa meta já existe.");
+  if (!nome) return "Escreva o nome da meta.";
+  if (ativas().length >= c.MAX_METAS) return textoLimite;
+  if (ativas().some((m) => m.nome.toLowerCase() === nome.toLowerCase())) return "Essa meta já existe.";
   estado.metas.push({ id: dados.novoId(), nome, periodos: [{ de: hoje, ate: null }] });
+  if (telaAtual === "inicio") diaAberto = hoje; // depois da meia-noite a lista podia estar em ontem
   gravar();
+  return "";
+}
+
+function avisoNova(texto) {
+  $("#aviso-nova").textContent = texto;
+  $("#aviso-nova").hidden = !texto;
 }
 
 function trocarDados(novo, mensagem) {
@@ -224,38 +354,71 @@ const acoes = {
   },
   dia({ n }) { diaAberto = c.somarDias(diaAberto, Number(n)); desenhar(); },
   "voltar-hoje"() { diaAberto = hoje; desenhar(); },
-  "abrir-dia"({ dia }) { diaAberto = dia; location.hash = "hoje"; },
+  "abrir-dia"({ dia }) { diaAberto = dia; modoLinha = "dia"; irPara("linha-do-tempo"); },
+  modo({ modo }) { modoLinha = modo; desenhar(); },
+  semana({ n }) { semanaAberta = c.somarDias(semanaAberta, 7 * n); desenhar(); },
   mes({ n }) {
     const [ano, mes] = mesAberto.split("-").map(Number);
     mesAberto = c.paraTexto(new Date(ano, mes - 1 + Number(n), 1, 12)).slice(0, 7);
     desenhar();
   },
-  sugestao({ nome }) { criarMeta(nome); },
-  exemplo() { exemplo = true; estado = dados.gerarExemplo(hoje); diaAberto = hoje; location.hash === "#evolucao" ? desenhar() : (location.hash = "evolucao"); },
-  editar({ id }) {
-    editando = estado.metas.find((m) => m.id === id);
-    $("#nome-editar").value = editando.nome;
-    $("#excluir").textContent = "Excluir com todo o histórico";
+  nova() {
+    const cheio = ativas().length >= c.MAX_METAS;
+    $("#form-nova").hidden = cheio;
+    $("#limite-nova").hidden = !cheio;
+    $("#texto-limite").textContent = textoLimite;
+    $("#nome-nova").value = "";
+    avisoNova("");
+    janelaNova.showModal();
+  },
+  sugestao({ nome }) { $("#nome-nova").value = nome; avisoNova(""); },
+  "fechar-nova"() { janelaNova.close(); },
+  "ver-metas"() { janelaNova.close(); irPara("metas"); },
+  exemplo() { exemplo = true; estado = dados.gerarExemplo(hoje); irPara("inicio"); },
+  arquivadas() { verArquivadas = !verArquivadas; desenhar(); },
+  editar() {
+    $("#nome-editar").value = metaDoDetalhe().nome;
     editor.showModal();
   },
-  reativar({ id }) {
+  "fechar-editor"() { editor.close(); },
+  arquivar() {
+    atualizarData();
+    metaDoDetalhe().periodos.find((p) => !p.ate).ate = hoje;
+    gravar("Meta arquivada.");
+  },
+  reativar() {
     if (ativas().length >= c.MAX_METAS) return;
-    estado.metas.find((m) => m.id === id).periodos.push({ de: hoje, ate: null });
-    gravar();
+    atualizarData();
+    metaDoDetalhe().periodos.push({ de: hoje, ate: null });
+    gravar("Meta reativada.");
+  },
+  excluir() {
+    const botao = $("#excluir");
+    const pergunta = "Toque de novo para apagar para sempre";
+    if (botao.textContent !== pergunta) return void (botao.textContent = pergunta);
+    estado.metas = estado.metas.filter((m) => m.id !== metaAberta);
+    for (const [dia, marcas] of Object.entries(estado.marcas)) {
+      delete marcas[metaAberta];
+      if (!Object.keys(marcas).length) delete estado.marcas[dia];
+    }
+    gravar("Meta excluída.");
+    history.replaceState(null, "", "#metas"); // a meta não existe mais: voltar não deve abrir ela
+    scrollTo(0, 0);
   },
   async copiar() {
     const texto = JSON.stringify(estado);
-    try { await navigator.clipboard.writeText(texto); recado = "Backup copiado."; desenhar(); }
-    catch { $("#texto-backup").value = texto; $("#texto-backup").select(); }
+    try { await navigator.clipboard.writeText(texto); backup.aviso = "Backup copiado."; desenhar(); }
+    catch { backup.aberto = true; desenhar(); $("#texto-backup").value = texto; $("#texto-backup").select(); }
   },
   async "copiar-original"({ n }) {
     const texto = dados.ilegiveis()[n];
     try { await navigator.clipboard.writeText(texto); $(`#copiar-original-${n}`).textContent = "Conteúdo copiado"; }
     catch { const campo = $(`#original-${n}`); campo.hidden = false; campo.value = texto; campo.select(); }
   },
+  "abrir-restaurar"() { backup.aberto = true; desenhar(); $("#texto-backup").focus(); },
   "cancelar-backup"() { backup.novo = null; desenhar(); },
   "confirmar-backup"() {
-    if (trocarDados(backup.novo, "Backup restaurado.")) backup = { texto: "", novo: null, aviso: backup.aviso };
+    if (trocarDados(backup.novo, "Backup restaurado.")) backup = { aberto: false, texto: "", novo: null, aviso: backup.aviso };
     desenhar();
   },
   "desfazer-backup"() {
@@ -274,11 +437,16 @@ document.addEventListener("change", (evento) => {
 });
 document.addEventListener("submit", (evento) => {
   evento.preventDefault();
-  if (evento.target.id === "form-nova") { atualizarData(); criarMeta($("#nome-nova").value); }
+  if (evento.target.id === "form-nova") {
+    atualizarData();
+    const motivo = criarMeta($("#nome-nova").value);
+    if (motivo) avisoNova(motivo);
+    else janelaNova.close();
+  }
   if (evento.target.id === "form-meta") {
     const nome = $("#nome-editar").value.trim();
     if (!nome) return;
-    editando.nome = nome; editor.close(); gravar();
+    metaDoDetalhe().nome = nome; editor.close(); gravar();
   }
   if (evento.target.id === "form-backup") {
     backup.texto = $("#texto-backup").value;
@@ -288,31 +456,24 @@ document.addEventListener("submit", (evento) => {
     $("#cancelar-backup")?.focus();
   }
 });
-$("#arquivar").onclick = () => { atualizarData(); editando.periodos.find((p) => !p.ate).ate = hoje; editor.close(); gravar(); };
-$("#excluir").onclick = (evento) => {
-  const pergunta = "Toque de novo para apagar para sempre";
-  if (evento.target.textContent !== pergunta) return void (evento.target.textContent = pergunta);
-  estado.metas = estado.metas.filter((m) => m !== editando);
-  for (const [dia, marcas] of Object.entries(estado.marcas)) {
-    delete marcas[editando.id];
-    if (!Object.keys(marcas).length) delete estado.marcas[dia];
-  }
-  editor.close(); gravar();
-};
-$("#fechar").onclick = () => editor.close();
-$("#sair-exemplo").onclick = () => { exemplo = false; ({ estado, problema } = dados.carregar()); diaAberto = hoje; location.hash === "#hoje" ? desenhar() : (location.hash = "hoje"); };
-addEventListener("hashchange", () => { desenhar(); scrollTo(0, 0); });
+$("#sair-exemplo").onclick = () => { exemplo = false; ({ estado, problema } = dados.carregar()); irPara("inicio"); };
+addEventListener("hashchange", () => { abrirLink(); scrollTo(0, 0); });
 
 // No iPhone o app pode ficar aberto de um dia para o outro.
 function atualizarData() {
   const agora = c.paraTexto(new Date());
   if (agora === hoje) return false;
   if (diaAberto === hoje) diaAberto = agora;
+  if (semanaAberta === hoje) semanaAberta = agora;
   hoje = agora;
   return true;
 }
-document.addEventListener("visibilitychange", () => { if (!document.hidden && atualizarData()) desenhar(); });
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden || !atualizarData()) return;
+  if (telaAtual === "inicio") diaAberto = hoje;
+  desenhar();
+});
 
-desenhar();
+abrirLink();
 // Service worker: guarda os arquivos para o app abrir sem internet.
 navigator.serviceWorker?.register("sw.js").catch(() => {});

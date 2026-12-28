@@ -10,9 +10,17 @@ PWA de metas diárias em HTML, CSS e JavaScript puro. Veja o README.md para a es
 - A meta só tem dois estados: marcada ou não marcada.
 - Arquivar uma meta interrompe a sequência. É intencional, não corrija.
 
+## Interface
+- Telas: Início, Linha do tempo (Dia, Semana, Mês), Metas, Detalhe da meta e Ajustes. O + abre a janela Nova meta.
+- Referência visual aprovada: `../telas-referencia` (arquivos `.dc.html`). São protótipos: não copie o código nem altere a pasta.
+- Tema único escuro. Use as variáveis de cor do `style.css`, que têm nome de função (`--destaque`, `--certo`).
+- Confira em 390px, com nome longo e 10 metas: sem rolar para o lado, botões de 44px e contraste de 4,5:1.
+- Não use `alert` nem `confirm`.
+- Não mude o formato dos dados salvos (`marcacao-v1`) nem a regra da meia-noite: o toque vale para o dia que estava na tela.
+
 ## Regras
 - Faça mudanças pequenas, uma por vez.
 - Explique o que vai mudar e por quê antes de alterar.
 - Rode `npm test` depois de cada mudança e mostre o resultado.
 - Não instale bibliotecas nem faça commit sem o Mateus pedir.
-- Não implemente `melhorSequencia`: essa parte é do Mateus.
+- Não implemente `melhorSequencia`: essa parte é do Mateus. O lugar dela na tela está marcado com um comentário em `telaDetalhe`, no `app.js`.
