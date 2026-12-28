@@ -18,6 +18,7 @@ PWA de metas diárias em HTML, CSS e JavaScript puro. Veja o README.md para a es
 - Referência visual aprovada: `../telas-referencia` (arquivos `.dc.html`). São protótipos: não copie o código nem altere a pasta.
 - Tema único escuro. Use as variáveis de cor do `style.css`, que têm nome de função (`--destaque`, `--certo`).
 - Confira em 390px, com nome longo e 10 metas: sem rolar para o lado, botões de 44px e contraste de 4,5:1.
+- Telas largas (900px ou mais) ficam em um só `@media` no fim do `style.css`. Abaixo disso, nada pode mudar. Confira também em 900 e 1920px.
 - Não use `alert` nem `confirm`.
 - Não mude o formato dos dados salvos (`marcacao-v1`) nem a regra da meia-noite: o toque vale para o dia que estava na tela.
 

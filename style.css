@@ -41,14 +41,15 @@ nav svg{width:24px;height:24px}
 .mais:focus-visible{outline-color:var(--texto)}
 #aviso-exemplo{background:var(--superficie);border-bottom:2px solid var(--destaque);padding:calc(8px + env(safe-area-inset-top,0px)) 16px 8px;display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;justify-content:center}
 /* Início */
+.colunas,.colunas>div,.cabeca{display:contents} /* só viram caixas em telas largas */
 .resumo{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
 .resumo div:last-child{text-align:right;flex:none}
 .resumo b{display:block;font:700 48px/.9 var(--titulos);color:var(--destaque);margin-bottom:6px}
-.grafico{background:var(--superficie);border-radius:14px;padding:16px 8px 6px 12px;display:grid;grid-template-columns:18px repeat(7,minmax(0,1fr))}
-.eixo{height:151px;margin-top:-6px;display:flex;flex-direction:column;justify-content:space-between;color:var(--texto-fraco);font-size:13px;line-height:1}
+.grafico{--altura:138px;background:var(--superficie);border-radius:14px;padding:16px 8px 6px 12px;display:grid;grid-template-columns:18px repeat(7,minmax(0,1fr))}
+.eixo{height:calc(var(--altura) + 13px);margin-top:-6px;display:flex;flex-direction:column;justify-content:space-between;color:var(--texto-fraco);font-size:13px;line-height:1}
 .coluna{align-self:auto;border:0;border-radius:6px;padding:0;color:var(--texto-fraco);font-size:13px;font-weight:400}
-.area{height:139px;margin-bottom:8px;padding:0 5px;display:flex;align-items:flex-end;border-bottom:1px solid var(--contorno);
-background:repeating-linear-gradient(var(--divisoria) 0 1px,transparent 1px calc(138px/var(--intervalos)))}
+.area{height:calc(var(--altura) + 1px);margin-bottom:8px;padding:0 5px;display:flex;align-items:flex-end;border-bottom:1px solid var(--contorno);
+background:repeating-linear-gradient(var(--divisoria) 0 1px,transparent 1px calc(var(--altura)/var(--intervalos)))}
 .area i{width:100%;background:var(--destaque-fraco);border-radius:5px 5px 0 0}
 .atual{color:var(--destaque)}
 .atual i{background:var(--destaque)}
@@ -149,3 +150,52 @@ legend{padding:0;margin-bottom:8px;font-weight:600}
 .sete button{padding:0;font-size:14px;color:var(--texto-fraco)}
 .sete [aria-pressed=true]{background:var(--cheio);border-color:var(--cheio);color:var(--sobre-cheio)}
 #limite-nova{display:grid;gap:16px}
+/* ---------- Telas largas ---------- */
+@media (min-width:900px){
+body{font-size:18px}
+main{max-width:1040px;padding-top:40px;gap:20px}
+h1{font-size:50px}
+h2{font-size:30px}
+.dica,.meta small,.item small,.semana,.planilha :is(tbody,tfoot) th{font-size:16px}
+.coluna,.eixo,.legenda,.mes span,.calendario span:not([role]),.planilha thead th{font-size:15px}
+button,input,select{min-height:50px}
+.largo{width:auto;min-width:240px;min-height:54px}
+.cartao .largo{justify-self:start}
+/* barra: na largura do conteúdo, com os botões juntos no meio */
+nav{max-width:1040px;margin:0 auto;border:1px solid var(--divisoria);border-bottom:0;border-radius:18px 18px 0 0;padding-inline:0;font-size:15px;justify-content:center;column-gap:8px;grid-template-columns:112px 136px 92px 136px 112px}
+/* Início em duas colunas */
+.colunas{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:28px;align-items:start}
+.colunas>div{display:flex;flex-direction:column;gap:16px}
+.colunas>div:last-child{padding-top:6px}
+.resumo b{font-size:60px}
+.grafico{--altura:230px;padding:20px 14px 10px 16px}
+.area{padding:0 8px}
+.meta{min-height:60px}
+/* Linha do tempo: a planilha usa a largura toda; o Dia e o Mês, uma largura confortável */
+.cabeca{display:flex;align-items:center;justify-content:space-between;gap:28px}
+.cabeca .seletor{width:420px}
+[data-tela=linha-do-tempo]>:is(.topo,.titulo,.lista,.campo,.mes,.dica,p,.largo){width:100%;max-width:640px;margin-inline:auto}
+[data-tela=linha-do-tempo]>.planilha~.dica{max-width:none}
+[data-tela=linha-do-tempo]>.largo{width:auto}
+.topo h2{font-size:32px}
+.mes{gap:8px}
+.dia{font-size:18px}
+.planilha thead th:first-child{width:30%;padding-left:20px}
+.planilha :is(tbody,tfoot) th{padding-left:20px}
+.planilha svg{width:22px;height:22px}
+.planilha .x{width:18px;height:18px}
+/* Metas em duas colunas */
+[data-tela=metas] .lista{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;border-radius:0;background:none;overflow:visible}
+[data-tela=metas] .lista li{border:0;border-radius:14px;background:var(--superficie)}
+[data-tela=metas] .item{height:100%;min-height:84px;padding:14px 20px}
+[data-tela=metas] .titulo{justify-content:start}
+/* Detalhe e Ajustes: largura de leitura, sem botões esticados */
+main:is([data-tela=meta],[data-tela=ajustes]){max-width:680px}
+.dupla button{flex:none;min-width:180px}
+.cartao{padding:24px}
+.calendario [role]{height:52px;font-size:17px}
+/* janelas no centro, e não presas embaixo */
+dialog{inset:0;margin:auto;width:520px;height:fit-content;border-radius:22px;padding:28px 28px 0}
+dialog .largo{width:100%}
+.fim{padding-bottom:28px}
+}

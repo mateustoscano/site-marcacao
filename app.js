@@ -66,17 +66,20 @@ function telaInicio() {
   const feitas = metas.filter((m) => c.estaMarcada(estado, diaAberto, m.id)).length;
   const atencao = c.precisaDeAtencao(estado, hoje);
   const nome = nomeDoDia(diaAberto)?.toLowerCase() ?? formatar(diaAberto, { day: "numeric", month: "long" });
-  return `
+  // As caixas "colunas" só aparecem em telas largas (ver o fim do style.css).
+  return `<div class="colunas"><div>
     <div class="resumo">
       <div><h1>Sua evolução</h1><p class="dica">${subtitulo}</p></div>
       <div><b>${numero}</b><span class="dica">${detalhe}</span></div>
     </div>
     ${seletor("periodo", "Período do gráfico", { dias: "7 dias", semanas: "12 semanas" }, periodo)}
     ${desenho}
+    </div><div>
     <div class="titulo"><h2>Metas de ${nome}</h2>${metas.length ? `<b>${feitas} de ${metas.length}</b>` : ""}</div>
     ${metas.length ? listaDoDia(metas) : semMetas(diaAberto) || `<p>Nenhuma meta ativa.</p><button class="cheio largo" data-acao="nova">Criar meta</button>`}
     ${diaAberto === hoje ? "" : `<button class="largo" data-acao="voltar-hoje">Voltar para hoje</button>`}
-    ${atencao ? `<p class="atencao"><b>Precisa de atenção</b> ${seguro(atencao.meta.nome)}: ${atencao.porcento}% nos últimos 30 dias.</p>` : ""}`;
+    ${atencao ? `<p class="atencao"><b>Precisa de atenção</b> ${seguro(atencao.meta.nome)}: ${atencao.porcento}% nos últimos 30 dias.</p>` : ""}
+    </div></div>`;
 }
 
 const seletor = (acao, rotulo, opcoes, atual) => `
@@ -146,8 +149,8 @@ const cumprido = (conta, vazio) => (conta.porcento === null ? vazio : `${conta.p
 function telaLinhaDoTempo() {
   if (!estado.metas.length) return convite();
   return `
-    <h1>Linha do tempo</h1>
-    ${seletor("modo", "Período", { dia: "Dia", semana: "Semana", mes: "Mês" }, modoLinha)}
+    <div class="cabeca"><h1>Linha do tempo</h1>
+    ${seletor("modo", "Período", { dia: "Dia", semana: "Semana", mes: "Mês" }, modoLinha)}</div>
     ${{ dia: telaDia, semana: telaSemana, mes: telaMes }[modoLinha]()}`;
 }
 
@@ -330,6 +333,7 @@ function desenhar() {
   if (telaAtual === "meta" && !metaDoDetalhe()) telaAtual = "metas"; // meta excluída ou link antigo
   const foco = document.activeElement?.id;
   tela.innerHTML = (recado ? `<p role="status"><b>${seguro(recado)}</b></p>` : "") + (problema && !exemplo ? areaIlegivel() : "") + telas[telaAtual]();
+  tela.dataset.tela = telaAtual; // o CSS de telas largas muda conforme a tela
   recado = "";
   backup.aviso = "";
   $("#aviso-exemplo").hidden = !exemplo;
