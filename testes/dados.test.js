@@ -84,3 +84,24 @@ test("sem espaço para guardar o original, não salva nada por cima dele", () =>
   assert.equal(guardado.get(CHAVE), "{estragado");
   assert.deepEqual(dados.ilegiveis(), ["{estragado"]);
 });
+
+// ---------- Duas abas abertas ----------
+test("percebe quando outra aba salvou, e só até ler de novo", () => {
+  dados.salvar(comMeta("atual"));
+  assert.equal(dados.mudouEmOutraAba(), false);
+  guardado.set(CHAVE, JSON.stringify(comMeta("outra aba")));
+  assert.equal(dados.mudouEmOutraAba(), true);
+  assert.deepEqual(dados.carregar().estado, comMeta("outra aba"));
+  assert.equal(dados.mudouEmOutraAba(), false);
+});
+test("falha ao salvar não conta como mudança de outra aba", () => {
+  dados.salvar(comMeta("atual"));
+  recusar = () => true;
+  assert.equal(dados.salvar(comMeta("nova")), false);
+  assert.equal(dados.mudouEmOutraAba(), false);
+});
+test("dados apagados do navegador não contam como mudança: a tela ainda tem a última cópia", () => {
+  dados.salvar(comMeta("atual"));
+  guardado.delete(CHAVE);
+  assert.equal(dados.mudouEmOutraAba(), false);
+});

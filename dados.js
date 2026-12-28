@@ -34,13 +34,15 @@ export function validar(valor) {
 
 // Original ilegível que não coube em uma cópia. Enquanto existir, salvar() não grava por cima dele.
 let originalSemCopia = null;
+// O que esta aba leu ou salvou por último, para perceber quando outra aba salvou.
+let ultimoTexto = null;
 
 // Devolve o estado e o problema na leitura: null, "guardado" (há cópia do original) ou "sem cópia".
 export function carregar() {
   let texto = null;
   originalSemCopia = null;
   try {
-    texto = localStorage.getItem(CHAVE);
+    texto = ultimoTexto = localStorage.getItem(CHAVE);
     return { estado: texto ? validar(JSON.parse(texto)) : estadoVazio(), problema: null };
   } catch (erro) {
     console.error("Não consegui ler os dados salvos", erro);
@@ -83,8 +85,20 @@ export function ilegiveis() {
 export function salvar(estado) {
   if (originalSemCopia !== null) return false;
   try {
-    localStorage.setItem(CHAVE, JSON.stringify(estado));
+    const texto = JSON.stringify(estado);
+    localStorage.setItem(CHAVE, texto);
+    ultimoTexto = texto;
     return true;
+  } catch {
+    return false;
+  }
+}
+
+// Sem nada salvo (dados apagados do navegador), devolve false: a aba aberta ainda tem a última cópia.
+export function mudouEmOutraAba() {
+  try {
+    const texto = localStorage.getItem(CHAVE);
+    return texto !== null && texto !== ultimoTexto;
   } catch {
     return false;
   }

@@ -17,6 +17,8 @@ const DESENHOS = { "cumprida": CERTO, "não cumprida": ERRADO, "folga": FOLGA };
 
 let { estado, problema } = dados.carregar(); // problema: os dados salvos não puderam ser lidos
 let exemplo = false;
+let estadoReal = null; // os dados da pessoa, enquanto o exemplo está na tela
+let perguntouEm = 0; // quando "Excluir" pediu a confirmação
 let hoje = c.paraTexto(new Date());
 let diaAberto = hoje; // dia das metas que estão na tela, no Início e na aba Dia
 let telaAtual = "inicio";
@@ -441,7 +443,7 @@ const acoes = {
   "atalho-dias"({ dias }) { escolherDias([...dias].map(Number)); },
   "fechar-nova"() { janelaNova.close(); },
   "ver-metas"() { janelaNova.close(); irPara("metas"); },
-  exemplo() { exemplo = true; estado = dados.gerarExemplo(hoje); irPara("inicio"); },
+  exemplo() { exemplo = true; estadoReal = estado; estado = dados.gerarExemplo(hoje); irPara("inicio"); },
   arquivadas() { verArquivadas = !verArquivadas; desenhar(); },
   editar() {
     $("#nome-editar").value = metaDoDetalhe().nome;
@@ -465,7 +467,8 @@ const acoes = {
   excluir() {
     const botao = $("#excluir");
     const pergunta = "Toque de novo para apagar para sempre";
-    if (botao.textContent !== pergunta) return void (botao.textContent = pergunta);
+    if (botao.textContent !== pergunta) { perguntouEm = performance.now(); return void (botao.textContent = pergunta); }
+    if (performance.now() - perguntouEm < 600) return; // toque duplo sem querer não confirma
     estado.metas = estado.metas.filter((m) => m.id !== metaAberta);
     for (const [dia, marcas] of Object.entries(estado.marcas)) {
       delete marcas[metaAberta];
@@ -533,7 +536,7 @@ document.addEventListener("submit", (evento) => {
     $("#cancelar-backup")?.focus();
   }
 });
-$("#sair-exemplo").onclick = () => { exemplo = false; ({ estado, problema } = dados.carregar()); irPara("inicio"); };
+$("#sair-exemplo").onclick = () => { exemplo = false; estado = estadoReal; lerOutraAba(); irPara("inicio"); };
 addEventListener("hashchange", () => { abrirLink(); scrollTo(0, 0); });
 
 // O teclado do iPhone cobre o fim da página sem avisar o CSS. Aqui a janela aberta passa a
@@ -560,10 +563,20 @@ function atualizarData() {
   return true;
 }
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden || !atualizarData()) return;
-  if (telaAtual === "inicio") diaAberto = hoje;
-  desenhar();
+  if (document.hidden) return;
+  const leu = lerOutraAba(), virou = atualizarData();
+  if (virou && telaAtual === "inicio") diaAberto = hoje;
+  if (leu || virou) desenhar();
 });
+
+// Com o app aberto em duas abas, a que ficou com dados velhos apagaria as marcas da outra ao salvar.
+function lerOutraAba() {
+  if (exemplo || !dados.mudouEmOutraAba()) return false;
+  ({ estado, problema } = dados.carregar());
+  if (!metaDoDetalhe()) { editor.close(); janelaDias.close(); } // a meta foi excluída na outra aba
+  return true;
+}
+addEventListener("storage", () => { if (lerOutraAba()) desenhar(); });
 
 abrirLink();
 // Service worker: guarda os arquivos para o app abrir sem internet.
