@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Marcação de metas</title>
+<meta name="claude:search" content="Aplicativo de metas diárias em português. A pessoa cria as próprias metas, marca o que fez em cada dia, corrige até 7 dias atrás e vê o mês e a evolução em gráficos. Parece um caderno quadriculado com caneta azul, verde e vermelha. Também chamado de habit tracker ou rastreador de hábitos.">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme:light)">
+<meta name="theme-color" content="#10142b" media="(prefers-color-scheme:dark)">
+<meta name="apple-mobile-web-app-title" content="Marcação">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icones/icone-180.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&family=Kalam:wght@700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="aviso-exemplo" hidden>Você está vendo dados inventados. <button id="sair-exemplo">Sair do exemplo</button></div>
+<main id="tela" aria-live="polite"></main>
+<nav aria-label="Telas">
+  <a href="#hoje">Dia</a><a href="#mes">Mês</a><a href="#evolucao">Evolução</a><a href="#metas">Metas</a>
+</nav>
+<dialog id="editor" aria-labelledby="editor-titulo">
+  <form id="form-meta" autocomplete="off">
+    <h2 id="editor-titulo">Editar meta</h2>
+    <label for="nome-editar">Nome da meta</label>
+    <input id="nome-editar" maxlength="60" required>
+    <p class="dica">Ficou mais fácil ou mais difícil (de 7h para 5h, por exemplo)? Arquive esta e crie outra, para o histórico continuar verdadeiro.</p>
+    <button class="cheio">Salvar nome</button>
+    <button type="button" id="arquivar">Arquivar (guarda o histórico)</button>
+    <button type="button" id="excluir" class="perigo">Excluir com todo o histórico</button>
+    <button type="button" id="fechar">Cancelar</button>
+  </form>
+</dialog>
+<script type="module" src="app.js"></script>
+</body>
+</html>
