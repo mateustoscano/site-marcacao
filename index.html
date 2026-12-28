@@ -10,7 +10,8 @@
 <meta name="apple-mobile-web-app-title" content="Marcação">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icones/icone-180.png">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&family=Kalam:wght@700&display=swap">
+<!-- media="print" faz o navegador não esperar as fontes; quando chegam, o onload liga elas. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&family=Kalam:wght@700&display=swap" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
